@@ -13,21 +13,19 @@ struct DesktopLyricsView: View {
     @AppStorage("desktopLyricsFontName")
     private var desktopLyricsFontName = LyricsFontSettings.systemFontName
 
-    @AppStorage("desktopLyricsFontSize")
-    private var desktopLyricsFontSize = 28.0
-
     @State private var window: NSWindow?
     @State private var dragStartOrigin: CGPoint?
     @State private var dragStartMouse: CGPoint?
+
+    private let currentLineSize: CGFloat = 28
+    private var nextLineSize: CGFloat { currentLineSize * 0.85 }
 
     init(provider: DesktopLyricsLineProvider) {
         _provider = StateObject(wrappedValue: provider)
     }
 
     var body: some View {
-        content
-            .frame(width: 560, height: 96)
-            .background(background)
+        scaledContent
             .contentShape(Rectangle())
             .gesture(windowMoveGesture)
             .captureDesktopLyricsWindow { capturedWindow in
@@ -62,6 +60,18 @@ struct DesktopLyricsView: View {
             }
     }
 
+    private var scaledContent: some View {
+        GeometryReader { geometry in
+            let defaultSize = DesktopLyricsWindowManager.defaultSize
+            let scale = min(geometry.size.width / defaultSize.width, geometry.size.height / defaultSize.height)
+            content
+                .frame(width: defaultSize.width, height: defaultSize.height)
+                .background(background)
+                .scaleEffect(scale)
+                .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
+        }
+    }
+
     @ViewBuilder
     private var content: some View {
         switch provider.state {
@@ -92,7 +102,7 @@ struct DesktopLyricsView: View {
                 sampleTime: provider.rendererSampleTime,
                 isPlaying: playbackManager.isPlaying,
                 fontName: desktopLyricsFontName == LyricsFontSettings.systemFontName ? nil : desktopLyricsFontName,
-                fontSize: CGFloat(desktopLyricsFontSize),
+                fontSize: currentLineSize,
                 fontWeight: .semibold,
                 activeColor: .primary,
                 inactiveColor: .secondary,
@@ -119,7 +129,7 @@ struct DesktopLyricsView: View {
                 sampleTime: provider.rendererSampleTime,
                 isPlaying: playbackManager.isPlaying,
                 fontName: desktopLyricsFontName == LyricsFontSettings.systemFontName ? nil : desktopLyricsFontName,
-                fontSize: CGFloat(desktopLyricsFontSize) * 0.85,
+                fontSize: nextLineSize,
                 fontWeight: .regular,
                 activeColor: .primary,
                 inactiveColor: .secondary,
@@ -156,11 +166,11 @@ struct DesktopLyricsView: View {
     }
 
     private var currentLineFont: Font {
-        desktopFont(size: CGFloat(desktopLyricsFontSize), weight: .semibold)
+        desktopFont(size: currentLineSize, weight: .semibold)
     }
 
     private var nextLineFont: Font {
-        desktopFont(size: CGFloat(desktopLyricsFontSize) * 0.85, weight: .regular)
+        desktopFont(size: nextLineSize, weight: .regular)
     }
 
     private func desktopFont(size: CGFloat, weight: Font.Weight) -> Font {

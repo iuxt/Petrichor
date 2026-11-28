@@ -18,12 +18,7 @@ struct LyricsFontSettingsControls: View {
 
     var body: some View {
         Group {
-            Picker("Font", selection: $fontName) {
-                ForEach(LyricsFontSettings.availableFontFamilies, id: \.self) { family in
-                    Text(family == LyricsFontSettings.systemFontName ? String(appLocalized: "System Font") : family)
-                        .tag(family)
-                }
-            }
+            LyricsFontPicker(fontName: $fontName)
 
             HStack {
                 Slider(value: $fontSize, in: fontSizeRange, step: 1) {
@@ -34,6 +29,19 @@ struct LyricsFontSettingsControls: View {
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
                     .frame(width: 32, alignment: .trailing)
+            }
+        }
+    }
+}
+
+struct LyricsFontPicker: View {
+    @Binding var fontName: String
+
+    var body: some View {
+        Picker("Font", selection: $fontName) {
+            ForEach(LyricsFontSettings.availableFontFamilies, id: \.self) { family in
+                Text(family == LyricsFontSettings.systemFontName ? String(appLocalized: "System Font") : family)
+                    .tag(family)
             }
         }
     }

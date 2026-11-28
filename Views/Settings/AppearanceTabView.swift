@@ -38,8 +38,8 @@ struct AppearanceTabView: View {
     @AppStorage("desktopLyricsFontName")
     private var desktopLyricsFontName = LyricsFontSettings.systemFontName
 
-    @AppStorage("desktopLyricsFontSize")
-    private var desktopLyricsFontSize = 28.0
+    @AppStorage(DesktopLyricsWindowManager.scaleKey)
+    private var desktopLyricsWindowScale = 1.0
 
     @AppStorage("immersiveLyricsFontName")
     private var immersiveLyricsFontName = LyricsFontSettings.systemFontName
@@ -125,10 +125,19 @@ struct AppearanceTabView: View {
                     .help("Lets mouse clicks pass through desktop lyrics")
                     .disabled(!desktopLyricsEnabled)
 
-                LyricsFontSettingsControls(
-                    fontName: $desktopLyricsFontName,
-                    fontSize: $desktopLyricsFontSize
-                )
+                LyricsFontPicker(fontName: $desktopLyricsFontName)
+                    .disabled(!desktopLyricsEnabled)
+
+                HStack {
+                    Slider(value: $desktopLyricsWindowScale, in: DesktopLyricsWindowManager.scaleRange, step: 0.05) {
+                        Text("Window Size")
+                    }
+
+                    Text(desktopLyricsWindowScale, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 48, alignment: .trailing)
+                }
                 .disabled(!desktopLyricsEnabled)
             }
 
@@ -210,6 +219,9 @@ struct AppearanceTabView: View {
         }
         .onChange(of: desktopLyricsClickThrough) {
             DesktopLyricsWindowManager.shared.applyCurrentSettings()
+        }
+        .onChange(of: desktopLyricsWindowScale) { _, scale in
+            DesktopLyricsWindowManager.shared.resize(to: scale)
         }
         .onChange(of: colorMode) { _, newValue in
             updateAppearance(newValue)

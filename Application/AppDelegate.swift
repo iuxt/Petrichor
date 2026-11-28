@@ -390,13 +390,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             "desktopLyricsEnabled": false,
             "desktopLyricsClickThrough": false,
             "desktopLyricsFontName": LyricsFontSettings.systemFontName,
-            "desktopLyricsFontSize": 28.0,
+            DesktopLyricsWindowManager.scaleKey: 1.0,
             "immersiveLyricsFontName": LyricsFontSettings.systemFontName,
             "immersiveLyricsFontSize": 20.0,
             "appLanguage": AppLanguage.system.rawValue,
             MediaBackend.userDefaultsKey: true
         ]
 
+        DesktopLyricsWindowManager.migrateWindowScale(in: .standard)
         UserDefaults.standard.register(defaults: defaults)
     }
 }
