@@ -37,15 +37,16 @@ jobs:
         run: |
           set -euo pipefail
 
-          tag_name="${GITHUB_REF_NAME}"
-          Scripts/build-installer.sh --version "$tag_name" --local --universal
+          scripts/build-installer.sh --local --universal
 
       - name: Prepare release notes
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
         run: |
           set -euo pipefail
 
           {
-            printf 'Petrichor %s\n\n' "$GITHUB_REF_NAME"
+            printf 'Petrichor %s\n\n' "$VERSION"
             printf 'This release artifact is unsigned and not notarized.\n\n'
             printf '## 安装与首次打开\n\n'
             printf '将 Petrichor 拖入“应用程序”目录。如果提示“Petrichor 已损坏，无法打开”或无法验证开发者，确认下载来源可信后，在“终端”中运行：\n\n'
@@ -62,6 +63,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.build.outputs.version }}
         run: |
           set -euo pipefail
 
@@ -69,12 +71,12 @@ jobs:
 
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" \
-              --title "Petrichor $GITHUB_REF_NAME" \
+              --title "Petrichor $VERSION" \
               --notes-file release-notes.md
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber
           else
             gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
               --verify-tag \
-              --title "Petrichor $GITHUB_REF_NAME" \
+              --title "Petrichor $VERSION" \
               --notes-file release-notes.md
           fi

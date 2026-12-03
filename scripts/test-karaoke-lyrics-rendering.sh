@@ -184,6 +184,10 @@ renderer.configure(
     lineSpacing: 0
 )
 renderer.layoutSubtreeIfNeeded()
+let fullWidth = renderer.singleLineWidth
+precondition(fullWidth > 1 && fullWidth < 240, "Single-line ideal width should fit the actual text")
+_ = renderer.fittingSize(forWidth: 10)
+precondition(renderer.singleLineWidth == fullWidth, "Narrow proposals must preserve the full scrolling width")
 let initialIntrinsicSize = renderer.intrinsicContentSize
 renderer.needsLayout = false
 var storageEditNotifications = 0

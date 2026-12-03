@@ -12,15 +12,17 @@ final class DesktopLyricsLineProvider: ObservableObject {
     }
 
     @Published private(set) var state: DisplayState = .idle
-    @Published private(set) var rendererSampleTime: TimeInterval = 0
+    @Published private(set) var playbackAnchor = KaraokePlaybackTimeAnchor(
+        sampleTime: 0, sampleInstant: .now, isPlaying: false
+    )
+    var rendererSampleTime: TimeInterval { playbackAnchor.sampleTime }
 
     private weak var playbackManager: PlaybackManager?
     private weak var libraryManager: LibraryManager?
     private var loadTask: Task<Void, Never>?
     private var loadedTrackId: UUID?
     private var lyricLines: [LyricLine] = []
-    private var hasTimedLyrics = false
-    private var isKaraokeLyrics = false
+    private(set) var hasTimedLyrics = false
     private var isSampling = false
     private let boundaryScheduler = KaraokeLineBoundaryScheduler()
 
@@ -58,7 +60,6 @@ final class DesktopLyricsLineProvider: ObservableObject {
         loadedTrackId = nil
         lyricLines = []
         hasTimedLyrics = false
-        isKaraokeLyrics = false
         loadLyricsForCurrentTrack(forceReload: false)
     }
 
@@ -67,13 +68,21 @@ final class DesktopLyricsLineProvider: ObservableObject {
             boundaryScheduler.cancel()
             return
         }
-        guard hasTimedLyrics else { return }
+        guard hasTimedLyrics else {
+            if case .lyrics = state { updateAnchor(at: time) }
+            return
+        }
         updateTimedDisplay(at: time)
         resetLineBoundarySchedule(at: time)
     }
 
     func playbackStateChanged(isPlaying: Bool) {
-        guard hasTimedLyrics, loadedTrackId == playbackManager?.currentTrack?.id else {
+        guard hasTimedLyrics else {
+            guard case .lyrics = state else { return }
+            playbackAnchor = playbackAnchor.reanchored(at: .now, isPlaying: isPlaying, upperBound: nil)
+            return
+        }
+        guard loadedTrackId == playbackManager?.currentTrack?.id else {
             boundaryScheduler.cancel()
             return
         }
@@ -98,7 +107,6 @@ final class DesktopLyricsLineProvider: ObservableObject {
             loadedTrackId = nil
             lyricLines = []
             hasTimedLyrics = false
-            isKaraokeLyrics = false
             boundaryScheduler.cancel()
             state = .idle
             return
@@ -114,7 +122,6 @@ final class DesktopLyricsLineProvider: ObservableObject {
         if !forceReload, let cached = LyricsStore.shared.cachedLyrics(for: track.id) {
             lyricLines = cached.lines
             hasTimedLyrics = cached.hasTimed
-            isKaraokeLyrics = cached.isKaraoke
             publishLoadedLines(for: playbackManager.playbackProgressState.currentTime)
             return
         }
@@ -123,7 +130,6 @@ final class DesktopLyricsLineProvider: ObservableObject {
         state = .loading
         lyricLines = []
         hasTimedLyrics = false
-        isKaraokeLyrics = false
         boundaryScheduler.cancel()
 
         loadTask = Task { [weak self, weak libraryManager, weak playbackManager] in
@@ -139,14 +145,12 @@ final class DesktopLyricsLineProvider: ObservableObject {
 
                 self.lyricLines = result.lines
                 self.hasTimedLyrics = result.hasTimed
-                self.isKaraokeLyrics = result.isKaraoke
                 self.publishLoadedLines(for: playbackManager.playbackProgressState.currentTime)
             } catch {
                 guard !Task.isCancelled else { return }
                 guard playbackManager.currentTrack?.id == track.id else { return }
                 self.lyricLines = []
                 self.hasTimedLyrics = false
-                self.isKaraokeLyrics = false
                 self.boundaryScheduler.cancel()
                 self.state = .failed
             }
@@ -157,6 +161,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
         if hasTimedLyrics {
             updateTimedDisplay(at: time)
         } else if let lines = DesktopLyricsLineSelection.plainDisplayLines(lines: lyricLines) {
+            updateAnchor(at: time)
             state = .lyrics(lines)
         } else {
             state = .empty
@@ -164,14 +169,18 @@ final class DesktopLyricsLineProvider: ObservableObject {
         resetLineBoundarySchedule(at: time)
     }
 
+    private func updateAnchor(at time: TimeInterval) {
+        playbackAnchor = KaraokePlaybackTimeAnchor(
+            sampleTime: time, sampleInstant: .now, isPlaying: playbackManager?.isPlaying == true
+        )
+    }
+
     private func updateTimedDisplay(at time: TimeInterval) {
         guard loadedTrackId == playbackManager?.currentTrack?.id else {
             boundaryScheduler.cancel()
             return
         }
-        if isKaraokeLyrics {
-            rendererSampleTime = time
-        }
+        updateAnchor(at: time)
         if let lines = DesktopLyricsLineSelection.syncedDisplayLines(
             lines: lyricLines,
             at: time,

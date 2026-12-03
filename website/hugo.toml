@@ -9,6 +9,8 @@ enableRobotsTXT = true
 description = 'Petrichor 是一款原生 macOS 本地音乐播放器。离线资料库、逐字同步歌词、无缝播放，让你专心聆听自己的音乐收藏。'
 repository = 'https://github.com/iuxt/Petrichor'
 download = 'https://github.com/iuxt/Petrichor/releases/latest'
+# Synchronized from VERSION by scripts/version.py.
+version = '1.5.3'
 requirements = 'macOS 15+ · Apple Silicon 与 Intel'
 
 [module]

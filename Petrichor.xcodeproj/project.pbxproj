@@ -31,10 +31,11 @@
 			);
 			target = 550F4A0D2DB45B1A005F794E /* Petrichor */;
 		};
-		55B57E812E19E5E200E57EC3 /* Exceptions for "Scripts" folder in "Petrichor" target */ = {
+		55B57E812E19E5E200E57EC3 /* Exceptions for "scripts" folder in "Petrichor" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				"build-installer.sh",
+				build.py,
 				"test-build-local-install.sh",
 				"test-build-warning-cleanliness.sh",
 				"test-audit-regressions.sh",
@@ -44,6 +45,7 @@
 				"test-search-ranking.sh",
 				"test-track-trash-sidecars.sh",
 				"test-vendored-swiftpm-offline.sh",
+				version.py,
 			);
 			target = 550F4A0D2DB45B1A005F794E /* Petrichor */;
 		};
@@ -75,12 +77,12 @@
 			path = Views;
 			sourceTree = "<group>";
 		};
-		55B57E742E19D73900E57EC3 /* Scripts */ = {
+		55B57E742E19D73900E57EC3 /* scripts */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				55B57E812E19E5E200E57EC3 /* Exceptions for "Scripts" folder in "Petrichor" target */,
+				55B57E812E19E5E200E57EC3 /* Exceptions for "scripts" folder in "Petrichor" target */,
 			);
-			path = Scripts;
+			path = scripts;
 			sourceTree = "<group>";
 		};
 		55F38A7E2DF8F2F30028843B /* Utilities */ = {
@@ -129,7 +131,7 @@
 				55F38A7E2DF8F2F30028843B /* Utilities */,
 				55F38A822DF8F2FC0028843B /* Configuration */,
 				55F38A842DF8F2FE0028843B /* Resources */,
-				55B57E742E19D73900E57EC3 /* Scripts */,
+				55B57E742E19D73900E57EC3 /* scripts */,
 				550F4A3F2DB4786F005F794E /* .gitignore */,
 				55613A822E04A7230000E217 /* .swiftlint.yml */,
 				55593A412DE019E400640247 /* README.md */,
@@ -160,7 +162,7 @@
 				559087AA2DE0C0A2009E7719 /* Managers */,
 				559087B72DE0C0A5009E7719 /* Models */,
 				559087D82DE0C0A6009E7719 /* Views */,
-				55B57E742E19D73900E57EC3 /* Scripts */,
+				55B57E742E19D73900E57EC3 /* scripts */,
 				55F38A7E2DF8F2F30028843B /* Utilities */,
 				55F38A842DF8F2FE0028843B /* Resources */,
 			);
@@ -393,7 +395,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = "Development Build";
+				MARKETING_VERSION = 1.5.3;
 				"OTHER_CODE_SIGN_FLAGS[sdk=*]" = "--timestamp";
 				PRODUCT_BUNDLE_IDENTIFIER = org.Petrichor.debug;
 				PRODUCT_MODULE_NAME = Petrichor;
@@ -444,7 +446,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = "Development Build";
+				MARKETING_VERSION = 1.5.3;
 				"OTHER_CODE_SIGN_FLAGS[sdk=*]" = "--timestamp";
 				PRODUCT_BUNDLE_IDENTIFIER = org.Petrichor;
 				PRODUCT_NAME = "$(TARGET_NAME)";

@@ -5,8 +5,13 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 fixture="$tmpdir/project with spaces"
-mkdir -p "$fixture" "$tmpdir/bin" "$tmpdir/Applications"
+mkdir -p "$fixture"/{scripts,Petrichor.xcodeproj,Utilities,website} "$tmpdir/bin" "$tmpdir/Applications"
 cp "$repo_root/build.sh" "$fixture/build.sh"
+cp "$repo_root/scripts/version.py" "$fixture/scripts/"
+printf '1.2.3\n' > "$fixture/VERSION"
+printf 'MARKETING_VERSION = 1.2.3;\nMARKETING_VERSION = 1.2.3;\n' > "$fixture/Petrichor.xcodeproj/project.pbxproj"
+printf 'static let appVersion = "1.2.3"\n' > "$fixture/Utilities/Constants.swift"
+printf "[params]\nversion = '1.2.3'\n" > "$fixture/website/hugo.toml"
 export MOCK_ARGS="$tmpdir/build-args"
 export MOCK_EVENTS="$tmpdir/app-events"
 export MOCK_RUNNING="$tmpdir/app-running"
@@ -28,12 +33,6 @@ mkdir -p "$app/Contents/MacOS"
 printf '#!/bin/bash\nexit 0\n' > "$app/Contents/MacOS/Petrichor"
 chmod +x "$app/Contents/MacOS/Petrichor"
 printf 'new version\n' > "$app/version"
-SH
-
-cat > "$tmpdir/bin/git" <<'SH'
-#!/bin/bash
-if [ "$1" = describe ]; then exit 1; fi
-printf '12345678\n'
 SH
 
 cat > "$tmpdir/bin/ditto" <<'SH'
@@ -126,6 +125,7 @@ run_build
 [ "$(cat "$target/version")" = 'new version' ] || fail "New app was not installed"
 [ ! -f "$target/obsolete-file" ] || fail "Replacement retained files from the old app"
 rg -Fx "ARCHS=$(uname -m)" "$MOCK_ARGS" >/dev/null || fail "Default architecture must match this Mac"
+rg -Fx 'MARKETING_VERSION=1.2.3' "$MOCK_ARGS" >/dev/null || fail "App version must come from VERSION"
 assert_no_staging
 [ "$(cat "$MOCK_EVENTS")" = $'quit\nbackup\nreplace\nlaunch' ] || fail "Expected quit → replace → launch order"
 
@@ -138,9 +138,11 @@ rm -rf "$target"
 run_build --universal --version 1.2.3
 [ -x "$target/Contents/MacOS/Petrichor" ] || fail "First installation failed"
 rg -Fx 'ARCHS=x86_64 arm64' "$MOCK_ARGS" >/dev/null || fail "Universal architectures missing"
-rg -Fx 'MARKETING_VERSION=1.2.3' "$MOCK_ARGS" >/dev/null || fail "Version override missing"
 assert_no_staging
 [ "$(cat "$MOCK_EVENTS")" = $'replace\nlaunch' ] || fail "First installation must launch without requesting quit"
+
+if run_build --version 2.0.0; then fail "A version different from VERSION was accepted"; fi
+[ ! -s "$MOCK_EVENTS" ] || fail "Mismatched version changed the running app"
 
 seed_old_app
 run_build --no-install --intel-only

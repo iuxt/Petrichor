@@ -23,7 +23,7 @@ Petrichor 是一个原生 macOS 离线音乐播放器，使用 Swift、SwiftUI �
 - `Core/` - 元数据、播放、歌词、封面、废纸篓处理和搜索等聚焦领域辅助代码。
 - `Utilities/` - 全局辅助代码、常量、日志、钥匙串、图像和文件系统工具。
 - `Resources/Localizable.xcstrings` - 本地化字符串。
-- `Scripts/` - 针对特定行为的 shell 检查。
+- `scripts/` - 版本同步、DMG 打包和 shell 检查。
 - `docs/superpowers/specs/` 和 `docs/superpowers/plans/` - 近期变更的设计说明和实现计划。
 
 ## 构建和测试命令
@@ -39,7 +39,7 @@ xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug b
 运行仓库中的所有 shell 检查：
 
 ```sh
-for script in Scripts/test-*.sh; do
+for script in scripts/test-*.sh; do
   "$script"
 done
 ```
@@ -47,8 +47,8 @@ done
 运行某个定向 shell 检查：
 
 ```sh
-Scripts/test-search-ranking.sh
-Scripts/test-localization-format-specifiers.sh
+scripts/test-search-ranking.sh
+scripts/test-localization-format-specifiers.sh
 ```
 
 本地构建 Release，退出正在运行的应用，安装到 `/Applications` 替换旧版本，再自动启动（不生成 DMG）：
@@ -59,16 +59,23 @@ Scripts/test-localization-format-specifiers.sh
 
 仅验证本地构建时使用 `./build.sh --no-install`；可添加 `--universal` 构建通用版。
 
+打包未签名的客户端 DMG 和 SHA256 校验文件到 `build/installers/`：
+
+```sh
+bash scripts/build.py
+```
+
 GitHub Actions 保留发布 DMG 的流程；仅在用户明确要求时手动创建 release DMG：
 
 ```sh
-Scripts/build-installer.sh
+scripts/build-installer.sh
 ```
 
 安装包脚本可能需要签名、公证、`create-dmg`，以及 `PETRICHOR_TEAM_ID`、`PETRICHOR_DEVELOPER_ID` 等环境变量。
 
 ## 开发指南
 
+- 根目录 `VERSION` 是应用和官网的版本来源。使用 `./scripts/version.py bump-patch`、`bump-minor` 或 `bump-major` 更新版本，手动编辑 `VERSION` 后使用 `./scripts/version.py sync` 同步。
 - 优先沿用相邻文件中的现有模式，不要轻易引入新的架构。
 - SwiftUI 视图文件应专注于 UI 组合；可复用领域逻辑应放到 `Core/` 或相关 manager 中。
 - 数据库访问应保持在 `Managers/Database/` 模块内。需要变更 schema 时，在 `DatabaseMigration.swift` 中添加迁移，并同步更新 `DMSetup.swift` 中的新库初始化逻辑。
@@ -86,7 +93,7 @@ Scripts/build-installer.sh
 - 只有在 SwiftUI 无法提供所需 macOS 行为时才使用 AppKit，例如专用窗口、标题栏控制或更底层的事件处理。
 - 重复的 UI 模式优先使用 `Views/Components/` 中的可复用组件。
 - 面向用户的文本应通过 `Resources/Localizable.xcstrings` 本地化。
-- 修改带有重排格式参数的本地化字符串时，使用 positional specifiers，并运行 `Scripts/test-localization-format-specifiers.sh`。
+- 修改带有重排格式参数的本地化字符串时，使用 positional specifiers，并运行 `scripts/test-localization-format-specifiers.sh`。
 
 ## 验证清单
 
@@ -94,15 +101,15 @@ Scripts/build-installer.sh
 
 按领域选择常用检查：
 
-- 搜索变更：`Scripts/test-search-ranking.sh`
-- 本地化变更：`Scripts/test-localization-format-specifiers.sh`
-- 队列、播放列表和目录迁移：`Scripts/test-audit-regressions.sh`
-- 播放列表文件行为：`Scripts/test-file-backed-playlists-codec.sh` 和 `Scripts/test-file-backed-playlists-integration.sh`
-- 废纸篓行为：`Scripts/test-track-trash-sidecars.sh` 和 `Scripts/test-playlist-trash-fallback.sh`
-- 歌词行为：`Scripts/test-desktop-lyrics-line-selection.sh`
-- 歌词下载：`Scripts/test-lyrics-download.sh`（离线测试），需要实测服务时加 `--live`
-- 封面行为：`Scripts/test-external-artwork-priority.sh` 和 `Scripts/test-artwork-resolver-priority.sh`
-- 功能移除回归：`Scripts/test-favorites-updates-removed.sh`、`Scripts/test-artist-info-download-removed.sh` 和 `Scripts/test-online-services-removed.sh`
+- 搜索变更：`scripts/test-search-ranking.sh`
+- 本地化变更：`scripts/test-localization-format-specifiers.sh`
+- 队列、播放列表和目录迁移：`scripts/test-audit-regressions.sh`
+- 播放列表文件行为：`scripts/test-file-backed-playlists-codec.sh` 和 `scripts/test-file-backed-playlists-integration.sh`
+- 废纸篓行为：`scripts/test-track-trash-sidecars.sh` 和 `scripts/test-playlist-trash-fallback.sh`
+- 歌词行为：`scripts/test-desktop-lyrics-line-selection.sh`
+- 歌词下载：`scripts/test-lyrics-download.sh`（离线测试），需要实测服务时加 `--live`
+- 封面行为：`scripts/test-external-artwork-priority.sh` 和 `scripts/test-artwork-resolver-priority.sh`
+- 功能移除回归：`scripts/test-favorites-updates-removed.sh`、`scripts/test-artist-info-download-removed.sh` 和 `scripts/test-online-services-removed.sh`
 
 如果当前环境无法运行某项检查，请在最终回复中明确说明，并解释已改用什么方式验证。
 

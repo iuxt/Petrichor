@@ -5,6 +5,7 @@ struct DesktopLyricsView: View {
     @EnvironmentObject private var playbackManager: PlaybackManager
     @EnvironmentObject private var playbackProgressState: PlaybackProgressState
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var provider: DesktopLyricsLineProvider
 
     @AppStorage("desktopLyricsClickThrough")
@@ -17,6 +18,7 @@ struct DesktopLyricsView: View {
     @State private var dragStartOrigin: CGPoint?
     @State private var dragStartMouse: CGPoint?
 
+    private let horizontalPadding: CGFloat = 24
     private let currentLineSize: CGFloat = 28
     private var nextLineSize: CGFloat { currentLineSize * 0.85 }
 
@@ -84,66 +86,59 @@ struct DesktopLyricsView: View {
         case .failed:
             statusText("Lyrics Failed to Load")
         case .lyrics(let lines):
+            let rows = [lines.current, lines.next].compactMap { $0 }
             VStack(spacing: 8) {
-                currentLyricsLine(lines.current)
-
-                nextLyricsLine(lines.next)
+                ForEach(rows) { line in
+                    lyricsRow(line, isCurrent: line.id == lines.current.id)
+                        .transition(rowTransition)
+                }
+                if lines.next == nil {
+                    Text(" ").font(nextLineFont).hidden()
+                }
             }
-            .padding(.horizontal, 24)
+            .id(reduceMotion ? lines.current.id : nil)
+            .transition(.opacity)
+            .clipped()
+            .animation(.easeInOut(duration: 0.28), value: rows.map(\.id))
             .textShadowForDesktopLyrics()
         }
     }
 
-    @ViewBuilder
-    private func currentLyricsLine(_ line: LyricLine) -> some View {
-        if line.timingSegments?.isEmpty == false {
-            KaraokeLyricText(
-                line: line,
-                sampleTime: provider.rendererSampleTime,
-                isPlaying: playbackManager.isPlaying,
-                fontName: desktopLyricsFontName == LyricsFontSettings.systemFontName ? nil : desktopLyricsFontName,
-                fontSize: currentLineSize,
-                fontWeight: .semibold,
-                activeColor: .primary,
-                inactiveColor: .secondary,
-                lineLimit: 1
-            )
-            .frame(maxWidth: .infinity, alignment: line.frameAlignment)
-        } else {
-            Text(line.text)
-                .font(currentLineFont)
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .multilineTextAlignment(line.swiftUITextAlignment)
-                .frame(maxWidth: .infinity, alignment: line.frameAlignment)
-        }
+    private var rowTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .offset(y: 38).combined(with: .opacity),
+            removal: .offset(y: -38).combined(with: .opacity)
+        )
     }
 
-    @ViewBuilder
-    private func nextLyricsLine(_ line: LyricLine?) -> some View {
-        if let line, line.duetSide != nil, line.isActive(at: provider.rendererSampleTime),
-           line.timingSegments?.isEmpty == false {
-            KaraokeLyricText(
-                line: line,
-                sampleTime: provider.rendererSampleTime,
-                isPlaying: playbackManager.isPlaying,
-                fontName: desktopLyricsFontName == LyricsFontSettings.systemFontName ? nil : desktopLyricsFontName,
-                fontSize: nextLineSize,
-                fontWeight: .regular,
-                activeColor: .primary,
-                inactiveColor: .secondary,
-                lineLimit: 1
-            )
-            .frame(maxWidth: .infinity, alignment: line.frameAlignment)
-        } else {
-            Text(line?.text ?? " ")
-                .font(nextLineFont)
-                .foregroundStyle(line?.duetSide != nil && line?.isActive(at: provider.rendererSampleTime) == true ? .primary : .secondary)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .multilineTextAlignment(line?.swiftUITextAlignment ?? .center)
-                .frame(maxWidth: .infinity, alignment: line?.frameAlignment ?? .center)
+    private func lyricsRow(_ line: LyricLine, isCurrent: Bool) -> some View {
+        let active = isCurrent || (line.duetSide != nil && line.isActive(at: provider.rendererSampleTime))
+        return DesktopLyricsScrollingRow(
+            line: line,
+            width: DesktopLyricsWindowManager.defaultSize.width - 2 * horizontalPadding,
+            anchor: provider.playbackAnchor,
+            isTimed: provider.hasTimedLyrics,
+            isPreview: !active && provider.hasTimedLyrics
+        ) {
+            if line.timingSegments?.isEmpty == false {
+                KaraokeLyricText(
+                    line: line,
+                    sampleTime: provider.rendererSampleTime,
+                    isPlaying: active && playbackManager.isPlaying,
+                    fontName: desktopLyricsFontName == LyricsFontSettings.systemFontName ? nil : desktopLyricsFontName,
+                    fontSize: isCurrent ? currentLineSize : nextLineSize,
+                    fontWeight: isCurrent ? .semibold : .regular,
+                    activeColor: active ? .primary : .secondary,
+                    inactiveColor: .secondary,
+                    lineLimit: 1
+                )
+            } else {
+                Text(line.text)
+                    .font(isCurrent ? currentLineFont : nextLineFont)
+                    .foregroundStyle(active ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+            }
         }
     }
 
@@ -154,7 +149,7 @@ struct DesktopLyricsView: View {
             .lineLimit(1)
             .truncationMode(.tail)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, horizontalPadding)
             .textShadowForDesktopLyrics()
     }
 
@@ -200,6 +195,44 @@ struct DesktopLyricsView: View {
                 dragStartMouse = nil
                 DesktopLyricsWindowManager.shared.saveFrame()
             }
+    }
+}
+
+private struct DesktopLyricsScrollingRow<Content: View>: View {
+    let line: LyricLine
+    let width: CGFloat
+    let anchor: KaraokePlaybackTimeAnchor
+    let isTimed: Bool
+    let isPreview: Bool
+    @ViewBuilder let content: Content
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var textWidth: CGFloat = 0
+
+    var body: some View {
+        let overflows = textWidth > width
+        let finished = isTimed && line.endTime.map { anchor.sampleTime >= $0 } == true
+        let paused = !anchor.isPlaying || !overflows || isPreview || finished
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { _ in
+            content
+                .fixedSize(horizontal: true, vertical: false)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
+                .offset(x: -scrollDistance)
+                .frame(width: width, alignment: overflows ? .leading : line.frameAlignment)
+        }
+    }
+
+    private var scrollDistance: CGFloat {
+        guard !isPreview, textWidth > width else { return 0 }
+        let distance = DesktopLyricsScroll.distance(
+            for: line, at: anchor.time(at: .now, upperBound: nil), isTimed: isTimed,
+            textWidth: textWidth, visibleWidth: width
+        )
+        guard reduceMotion else { return distance }
+        // Show overlapping pages without continuous motion.
+        let overflow = textWidth - width
+        let step = overflow / ceil(overflow / (width * 0.75))
+        return (distance / step).rounded() * step
     }
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-script="Scripts/build-installer.sh"
+script="scripts/build-installer.sh"
 workflow=".github/workflows/release.yml"
 
 if rg -n 'npm install --global create-dmg' "$workflow" >/dev/null; then
@@ -54,8 +54,8 @@ if ! rg -n -- '--add-file "\.DS_Store" "\$INSTALLER_DS_STORE" 0 0' "$script" >/d
     exit 1
 fi
 
-if [ ! -f "Scripts/assets/installer.DS_Store" ]; then
-    printf 'repository must include Scripts/assets/installer.DS_Store for deterministic DMG layout.\n' >&2
+if [ ! -f "scripts/assets/installer.DS_Store" ]; then
+    printf 'repository must include scripts/assets/installer.DS_Store for deterministic DMG layout.\n' >&2
     exit 1
 fi
 

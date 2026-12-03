@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'VERSION'
+      - 'scripts/version.py'
       - 'website/**'
       - 'docs/images/**'
       - 'Resources/Brand/**'
@@ -42,7 +44,9 @@ jobs:
       - name: Build website
         env:
           PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: hugo --source website --gc --minify --panicOnWarning --baseURL "${PAGES_BASE_URL}/"
+        run: |
+          ./scripts/version.py check
+          hugo --source website --gc --minify --panicOnWarning --baseURL "${PAGES_BASE_URL}/"
       - name: Upload website
         uses: actions/upload-pages-artifact@v5
         with:

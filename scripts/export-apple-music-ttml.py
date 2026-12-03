@@ -2,8 +2,8 @@
 """Export TTML already cached by macOS Music.app; makes no network requests.
 
 Usage:
-  python3 Scripts/export-apple-music-ttml.py list
-  python3 Scripts/export-apple-music-ttml.py save SONG_ID --output /path/to/song.ttml
+  python3 scripts/export-apple-music-ttml.py list
+  python3 scripts/export-apple-music-ttml.py save SONG_ID --output /path/to/song.ttml
 
 Open a catalog song's lyrics in Music.app first so the response is cached.
 The Music.app cache is private and may change with a macOS update.

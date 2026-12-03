@@ -141,7 +141,29 @@ assertNil(
     "blank lyrics do not produce display lines"
 )
 
-print("Desktop lyrics line selection tests passed")
+func scroll(_ line: LyricLine, _ time: Double, width: CGFloat = 800, timed: Bool = true) -> CGFloat {
+    DesktopLyricsScroll.distance(for: line, at: time, isTimed: timed, textWidth: width, visibleWidth: 400)
+}
+
+let long = LyricLine(text: "long", startTime: 2, endTime: 12)
+assertEqual(scroll(long, 7, width: 300), 0, "short lines stay still")
+assertEqual(scroll(long, 1), 0, "preview starts at the first character")
+assertEqual(scroll(long, 2.3), 0, "hold the beginning briefly")
+assertEqual(scroll(long, 11.9), 400, "show the tail before the next line starts")
+assertEqual(scroll(long, 15), 400, "keep the tail visible during gaps")
+precondition(abs(scroll(long, 7) - 200) < 0.01, "seeking back must restore the midpoint")
+assertEqual(scroll(timed[3], 60), 400, "open-ended final lines must reach the tail")
+assertEqual(scroll(plain[1], 11, timed: false), 400, "plain lyrics reach the tail")
+assertEqual(scroll(plain[1], 22, timed: false), 0, "plain lyrics return to the beginning")
+
+let uneven = LyricLine(text: "甲乙丙丁", startTime: 1, endTime: 11, timingSegments: [
+    LyricTimingSegment(text: "甲乙", startOffset: 0, duration: 2),
+    LyricTimingSegment(text: "丙丁", startOffset: 2, duration: 8)
+])
+assertEqual(scroll(uneven, 3), 200, "follow the sung words when their durations differ")
+assertEqual(scroll(uneven, 10), 400, "keep the last sung words visible")
+
+print("Desktop lyrics line selection and scrolling tests passed")
 SWIFT
 
 swiftc \
@@ -378,6 +400,13 @@ struct DesktopLyricsProviderIntegrationTests {
         try? await Task.sleep(nanoseconds: 220_000_000)
         assertCurrent(preciseProvider, equals: preciseSecond,
                       message: "A 0.15s ordinary line boundary must not wait for the 0.5s progress sample")
+        assertClose(preciseProvider.rendererSampleTime, 0.15,
+                    "Ordinary scrolling must share the exact line boundary")
+        precisePlayback.isPlaying = false
+        preciseProvider.playbackStateChanged(isPlaying: false)
+        preciseProvider.playbackTimeChanged(0.08)
+        assertClose(preciseProvider.playbackAnchor.time(at: .now.advanced(by: .seconds(5)), upperBound: nil),
+                    0.08, "A paused seek must freeze ordinary scrolling at the requested position")
         preciseProvider.disappear()
 
         let lineTimedTrack = Track(id: UUID())

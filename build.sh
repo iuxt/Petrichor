@@ -1,14 +1,14 @@
 #!/bin/bash
 
 # Build a local Release app, quit Petrichor, replace it, and launch the new app.
-# GitHub releases continue to use Scripts/build-installer.sh.
+# GitHub releases continue to use scripts/build-installer.sh.
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_NAME="Petrichor"
 CONFIGURATION="Release"
 ARCH="$(uname -m)"
-VERSION=""
+EXPECTED_VERSION=""
 VERBOSE=false
 INSTALL=true
 INSTALL_DIR="/Applications"
@@ -23,13 +23,13 @@ No DMG is created.
   --universal          Build for both Intel and Apple Silicon
   --intel-only         Build for Intel
   --arm-only           Build for Apple Silicon
-  --version <version>  Override the app version
+  --version <version>  Require VERSION to match this value
   --verbose            Show full build output
   --no-install         Build the app without installing it
   --install-dir <path> Install to another directory (default: /Applications)
   --help               Show this help
 
-GitHub release packaging: Scripts/build-installer.sh
+GitHub release packaging: scripts/build-installer.sh
 EOF
 }
 
@@ -42,7 +42,7 @@ while [ "$#" -gt 0 ]; do
         --arm-only) ARCH="arm64"; shift ;;
         --version|--install-dir)
             [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$1 requires a value"
-            if [ "$1" = --version ]; then VERSION="$2"; else INSTALL_DIR="$2"; fi
+            if [ "$1" = --version ]; then EXPECTED_VERSION="$2"; else INSTALL_DIR="$2"; fi
             shift 2
             ;;
         --verbose) VERBOSE=true; shift ;;
@@ -52,20 +52,16 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 
-required_tools=(xcodebuild git ditto)
+required_tools=(xcodebuild python3 ditto)
 if [ "$INSTALL" = true ]; then required_tools+=(pgrep osascript open); fi
 for tool in "${required_tools[@]}"; do
     command -v "$tool" >/dev/null 2>&1 || fail "Missing required tool: $tool"
 done
 cd "$PROJECT_ROOT"
 
-if [ -z "$VERSION" ]; then
-    VERSION="$(git describe --tags --exact-match 2>/dev/null || true)"
-    VERSION="${VERSION#v}"
-    if [ -z "$VERSION" ]; then
-        VERSION="dev-$(git rev-parse --short=8 HEAD)"
-    fi
-fi
+./scripts/version.py check
+VERSION="$(./scripts/version.py get)"
+[ -z "$EXPECTED_VERSION" ] || [ "$EXPECTED_VERSION" = "$VERSION" ] || fail "--version must match VERSION ($VERSION)"
 
 case "$ARCH" in
     arm64) SUFFIX="AppleSilicon" ;;

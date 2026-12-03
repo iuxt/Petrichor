@@ -90,3 +90,46 @@ enum DesktopLyricsLineSelection {
         line.text.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+enum DesktopLyricsScroll {
+    static func distance(
+        for line: LyricLine, at time: TimeInterval, isTimed: Bool,
+        textWidth: CGFloat, visibleWidth: CGFloat
+    ) -> CGFloat {
+        let overflow = textWidth - visibleWidth
+        guard visibleWidth > 0, overflow > 0 else { return 0 }
+
+        if !isTimed {
+            // Plain lyrics stay on screen, so return to the start after showing the tail.
+            let travel = max(1, overflow / 40)
+            let cycle = 2 * (travel + 1)
+            let phase = max(0, time).truncatingRemainder(dividingBy: cycle)
+            return overflow * min(1, max(0, (min(phase, cycle - phase) - 0.5) / travel))
+        }
+
+        let elapsed = time - line.startTime
+        guard elapsed > 0 else { return 0 }
+        if let end = line.endTime, time >= end { return overflow }
+
+        if let segments = line.timingSegments, !segments.isEmpty {
+            // Follow uneven syllable durations, keeping the sung portion near the middle.
+            var total = 0.0
+            var sung = 0.0
+            for segment in segments {
+                let length = Double(segment.text.count)
+                let local = elapsed - segment.startOffset
+                let fraction = segment.duration > 0 ? local / segment.duration : (local >= 0 ? 1.0 : 0.0)
+                total += length
+                sung += length * min(1, max(0, fraction))
+            }
+            if total > 0 {
+                return min(overflow, max(0, textWidth * sung / total - visibleWidth / 2))
+            }
+        }
+
+        // Leave reading time at both ends. The final LRC line may have no end timestamp.
+        let duration = line.endTime.map { $0 - line.startTime } ?? (overflow / 50 + 1)
+        let hold = min(0.6, duration * 0.15)
+        return overflow * min(1, max(0, (elapsed - hold) / (duration - 2 * hold)))
+    }
+}

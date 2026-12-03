@@ -206,11 +206,6 @@ check_requirements() {
         missing_tools+=("xcodebuild (Install Xcode from App Store)")
     fi
     
-    # Check for git
-    if ! command -v git >/dev/null 2>&1; then
-        missing_tools+=("git (Install Xcode Command Line Tools)")
-    fi
-    
     # Check for codesign unless doing an unsigned local package
     if [ "$LOCAL_PACKAGE" = false ] && ! command -v codesign >/dev/null 2>&1; then
         missing_tools+=("codesign (Install Xcode Command Line Tools)")
@@ -256,18 +251,8 @@ check_requirements() {
         exit 1
     fi
     
-    # Auto-detect project directory
-    if [ -e "$PROJECT" ]; then
-        # Already in project root (-e checks if exists, whether file or directory)
-        PROJECT_ROOT="."
-    elif [ -e "../$PROJECT" ]; then
-        # In Scripts directory
-        PROJECT_ROOT=".."
-        cd "$PROJECT_ROOT"
-        log "Changed to project root directory"
-    else
+    if [ ! -d "$PROJECT" ]; then
         error "Cannot find $PROJECT"
-        error "Please run this script from the project root or Scripts directory"
         exit 1
     fi
 }
@@ -310,7 +295,6 @@ run_build() {
         -configuration '$CONFIGURATION' \
         $sign_config \
         MARKETING_VERSION='$VERSION' \
-        CURRENT_PROJECT_VERSION='$VERSION' \
         CLANG_CXX_LANGUAGE_STANDARD='gnu++20' \
         OTHER_CPLUSPLUSFLAGS='$CXX_EXPERIMENTAL_FLAGS' \
         ARCHS='$arch' \
@@ -346,7 +330,6 @@ run_local_build() {
         -destination "generic/platform=macOS"
         -derivedDataPath "$derived_data"
         "MARKETING_VERSION=$VERSION"
-        "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
         "CLANG_CXX_LANGUAGE_STANDARD=gnu++20"
         "OTHER_CPLUSPLUSFLAGS=$CXX_EXPERIMENTAL_FLAGS"
         "ARCHS=$arch"
@@ -415,8 +398,7 @@ create_installer() {
     run_build archive "$error_log" "$arch" \
         -archivePath "$archive_path" \
         -destination "generic/platform=macOS" \
-        MARKETING_VERSION="$VERSION" \
-        CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
+        MARKETING_VERSION="$VERSION"
     
     if [ ! -d "$archive_path" ]; then
         error "Archive failed for $display_name! Check $error_log for details"
@@ -524,7 +506,6 @@ EOF
     # Cleanup
     rm -rf "$archive_path" "$export_path" "$error_log" "$BUILD_DIR/exportOptions.plist"
     
-    log "$display_name installer created: $dmg_path"
     return 0
 }
 
@@ -597,7 +578,6 @@ create_local_installer() {
 
     rm -rf "$derived_data" "$export_path" "$error_log"
 
-    log "$display_name local installer created: $dmg_path"
     return 0
 }
 
@@ -605,7 +585,9 @@ create_local_installer() {
 print_usage() {
     echo "Usage: $0 [options]"
     echo "Options:"
-    echo "  --version <version>  Specify version number (e.g., 1.0.0)"
+    echo "  --version <version>  Require VERSION to match this value"
+    echo "  --no-check          Skip the version consistency check"
+    echo "  --output-dir <path> Write packages to this directory (default: build/)"
     echo "  --verbose           Show full build output"
     echo "  --universal         Build universal binary (default)"
     echo "  --intel-only        Build Intel-only installer"
@@ -613,7 +595,7 @@ print_usage() {
     echo "  --separate          Build separate Intel and Apple Silicon installers"
     echo "  --local             Build unsigned local DMG without signing or notarization"
     echo "                      Defaults to this Mac's architecture unless an arch option is set"
-    echo "  --generate-ds-store Regenerate Scripts/assets/installer.DS_Store from a local layout DMG"
+    echo "  --generate-ds-store Regenerate scripts/assets/installer.DS_Store from a local layout DMG"
     echo "  --bypass-notary     Skip notarization (still signs with Developer ID)"
     echo "  --help              Show this help message"
 }
@@ -675,7 +657,9 @@ print_local_instructions() {
 }
 
 # Parse arguments
-VERSION=""
+EXPECTED_VERSION=""
+CHECK_VERSION=true
+OUTPUT_DIR="$SCRIPT_DIR/../build"
 VERBOSE=false
 BUILD_UNIVERSAL=true
 BUILD_INTEL=false
@@ -687,7 +671,19 @@ GENERATE_DS_STORE=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --version) VERSION="$2"; shift 2 ;;
+        --version|--output-dir)
+            if [ "$#" -lt 2 ] || [ -z "$2" ] || [[ "$2" == --* ]]; then
+                error "$1 requires a value"
+                exit 1
+            fi
+            if [ "$1" = --version ]; then
+                EXPECTED_VERSION="$2"
+            else
+                OUTPUT_DIR="$2"
+            fi
+            shift 2
+            ;;
+        --no-check) CHECK_VERSION=false; shift ;;
         --verbose) VERBOSE=true; shift ;;
         --universal) BUILD_UNIVERSAL=true; BUILD_INTEL=false; BUILD_ARM=false; ARCH_OPTION_SET=true; shift ;;
         --intel-only) BUILD_INTEL=true; BUILD_UNIVERSAL=false; BUILD_ARM=false; ARCH_OPTION_SET=true; shift ;;
@@ -708,6 +704,16 @@ if [ "$LOCAL_PACKAGE" = true ] && [ "$ARCH_OPTION_SET" = false ]; then
     else
         BUILD_INTEL=true
     fi
+fi
+
+cd "$SCRIPT_DIR/.." || exit 1
+if [ "$CHECK_VERSION" = true ]; then
+    ./scripts/version.py check
+fi
+VERSION="$(./scripts/version.py get)"
+if [ -n "$EXPECTED_VERSION" ] && [ "$EXPECTED_VERSION" != "$VERSION" ]; then
+    error "--version must match VERSION ($VERSION)"
+    exit 1
 fi
 
 # Validate environment variables based on mode
@@ -773,78 +779,14 @@ fi
 # Check requirements
 check_requirements
 
-# Detect version if not specified
-if [ -z "$VERSION" ]; then
-    # Get the last tag
-    LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-    
-    if [ -n "$LAST_TAG" ]; then
-        # Check if HEAD is at the tag
-        TAG_COMMIT=$(git rev-list -n 1 "$LAST_TAG" 2>/dev/null)
-        HEAD_COMMIT=$(git rev-parse HEAD 2>/dev/null)
-        
-        if [ "$TAG_COMMIT" = "$HEAD_COMMIT" ]; then
-            # No commits since tag, use tag version
-            VERSION="${LAST_TAG#v}"  # Remove 'v' prefix if present
-            log "At tag $LAST_TAG, using version: $VERSION"
-        else
-            # Commits exist after tag, use dev version
-            SHORT_SHA=$(git rev-parse --short=8 HEAD)
-            VERSION="dev-${SHORT_SHA}"
-            log "Commits found after $LAST_TAG, using development version: $VERSION"
-        fi
-    else
-        # No tags found, use dev version
-        SHORT_SHA=$(git rev-parse --short=8 HEAD 2>/dev/null || echo "unknown")
-        VERSION="dev-${SHORT_SHA}"
-        log "No tags found, using development version: $VERSION"
-    fi
-fi
-
-# Calculate production build number from version string
-get_production_build_number() {
-    local version="$1"
-    # Remove any 'v' prefix and extract numbers
-    local clean_version="${version#v}"
-    IFS='.' read -r major minor patch <<< "$clean_version"
-    # Default to 0 if patch is empty
-    patch=${patch:-0}
-    echo "$((major * 100 + minor * 10 + patch))"
-}
-
-# Determine build number from version
-if [[ "$VERSION" == *"beta"* ]]; then
-    # For beta versions, use build number 1-99
-    # Extract beta number if present (e.g., 1.0.0-beta-4 becomes 4)
-    if [[ "$VERSION" =~ beta-([0-9]+) ]]; then
-        BUILD_NUMBER="${BASH_REMATCH[1]}"
-    else
-        BUILD_NUMBER="1"
-    fi
-    log "Beta version detected, using build number: $BUILD_NUMBER"
-elif [[ "$VERSION" == "dev"* ]]; then
-    # For dev versions, use last production build number
-    LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
-    if [ -n "$LAST_TAG" ]; then
-        BUILD_NUMBER=$(get_production_build_number "$LAST_TAG")
-        log "Development version, using build number from tag $LAST_TAG: $BUILD_NUMBER"
-    else
-        # No tags found, fallback to build 1
-        BUILD_NUMBER="1"
-        log "Development version, no tags found, using build number: $BUILD_NUMBER"
-    fi
-else
-    # For stable versions, use production build number based on latest tag
-    BUILD_NUMBER=$(get_production_build_number "$VERSION")
-    log "Stable version detected, calculated build number: $BUILD_NUMBER"
-fi
-
-# Setup paths
-BUILD_DIR="$PWD/build"
-
-# Prepare build directory
-log "Building $APP_NAME version $VERSION (Build $BUILD_NUMBER)"
-rm -rf "$BUILD_DIR" && mkdir -p "$BUILD_DIR"
+# Stage each build separately from previous installers and local app builds.
+mkdir -p "$OUTPUT_DIR"
+OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
+BUILD_DIR="$(mktemp -d "$OUTPUT_DIR/.petrichor-installer.XXXXXX")"
+trap 'rm -rf "$BUILD_DIR"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+log "Building $APP_NAME version $VERSION"
 
 # Build based on selected options
 if [ "$LOCAL_PACKAGE" = true ]; then
@@ -857,16 +799,23 @@ else
     [ "$BUILD_ARM" = true ] && [ "$BUILD_UNIVERSAL" = false ] && create_installer "arm64" "AppleSilicon" "Apple Silicon"
 fi
 
+DMGS=()
+for dmg in "$BUILD_DIR"/*.dmg; do
+    [ -f "$dmg" ] || continue
+    mv -f "$dmg" "$dmg.sha256" "$OUTPUT_DIR/"
+    DMGS+=("$OUTPUT_DIR/$(basename "$dmg")")
+done
+
 # Summary
 echo -e "\n${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo -e "${GREEN}✅ Build completed successfully!${NC}"
 echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}\n"
 
 # List all created DMGs
-for dmg in "$BUILD_DIR"/*.dmg; do
+for dmg in "${DMGS[@]}"; do
     if [ -f "$dmg" ]; then
-        echo -e "📦 $(basename "$dmg")"
-        echo -e "   📱 Version: ${GREEN}$VERSION${NC} (Build ${GREEN}$BUILD_NUMBER${NC})"
+        printf '📦 %s\n' "$dmg"
+        echo -e "   📱 Version: ${GREEN}$VERSION${NC}"
         echo -e "   📏 Size: ${GREEN}$(du -h "$dmg" | cut -f1)${NC}"
         echo -e "   📋 SHA256: ${GREEN}$(cat "$dmg.sha256" | awk '{print $1}')${NC}"
         if [ "$BYPASS_NOTARY" = true ]; then
@@ -893,7 +842,7 @@ fi
 
 # GitHub Actions outputs (for the first DMG found)
 if [ -n "$GITHUB_ACTIONS" ]; then
-    for dmg in "$BUILD_DIR"/*.dmg; do
+    for dmg in "${DMGS[@]}"; do
         if [ -f "$dmg" ]; then
             {
                 echo "dmg-path=$dmg"

@@ -160,7 +160,9 @@ private struct KaraokeTextRepresentable: NSViewRepresentable {
         nsView: KaraokeTextRendererView,
         context: Context
     ) -> CGSize? {
-        nsView.fittingSize(forWidth: max(1, proposal.width ?? 1))
+        // A horizontally fixed single line needs its full width for the desktop viewport.
+        let width = proposal.width ?? (lineLimit == 1 ? nsView.singleLineWidth : 1)
+        return nsView.fittingSize(forWidth: max(1, width))
     }
 
     private func update(_ view: KaraokeTextRendererView) {
@@ -430,6 +432,10 @@ final class KaraokeTextRendererView: NSView {
         super.viewDidChangeEffectiveAppearance()
         wordImages.removeAll()
         needsDisplay = true
+    }
+
+    var singleLineWidth: CGFloat {
+        ceil(baseStorage.size().width) + 2
     }
 
     func fittingSize(forWidth width: CGFloat) -> CGSize {

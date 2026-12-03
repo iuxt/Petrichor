@@ -86,7 +86,7 @@ struct PlaybackState: Codable {
         }
 
         self.savedDate = Date()
-        self.appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
+        self.appVersion = AppInfo.version
     }
 
     init(from decoder: Decoder) throws {
