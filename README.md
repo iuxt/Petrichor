@@ -168,6 +168,8 @@ xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug b
 
 根目录 [VERSION](VERSION) 是唯一版本来源。使用 `./scripts/version.py get` 查看，使用 `check` 校验 Xcode、Swift 和 Hugo 的同步值。用 `bump-patch`、`bump-minor` 或 `bump-major` 递增版本，也可以编辑 `VERSION` 后运行 `./scripts/version.py sync`。
 
+将 `VERSION` 的变更推送到 `main` 后，GitHub Actions 会发布同版本号的 Release 并部署官网。GitHub 会在发布时为该提交创建 `x.y.z` 标签。
+
 开发与验证约定见 [AGENTS.md](AGENTS.md)。
 
 ### 鸣谢
