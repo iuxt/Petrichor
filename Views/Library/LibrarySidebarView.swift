@@ -67,13 +67,8 @@ struct LibrarySidebarView: View {
             updateFilteredItems()
         }
         .onChange(of: libraryManager.globalSearchText) { oldValue, newValue in
-            // Mode transitions must not be debounced: fast typing can cancel the
-            // empty → nonempty event and leave a previous category selected.
             updateFilteredItems()
-            if oldValue.isEmpty && !newValue.isEmpty {
-                selectAllSearchResults()
-            } else if !oldValue.isEmpty && newValue.isEmpty,
-                      selectedFilterItem?.isAllItem == true {
+            if !oldValue.isEmpty && newValue.isEmpty, selectedFilterItem?.isAllItem == true {
                 selectedFilterItem = filteredItems.first
                 selectedSidebarItem = selectedFilterItem.map { LibrarySidebarItem(filterItem: $0) }
             }

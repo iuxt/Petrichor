@@ -10,7 +10,7 @@ description = 'Petrichor 是一款原生 macOS 本地音乐播放器。离线资
 repository = 'https://github.com/iuxt/Petrichor'
 download = 'https://github.com/iuxt/Petrichor/releases/latest'
 # Synchronized from VERSION by scripts/version.py.
-version = '2.0.0'
+version = '2.0.1'
 requirements = 'macOS 15+ · Apple Silicon 与 Intel'
 
 [module]

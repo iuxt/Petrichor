@@ -41,8 +41,7 @@ assert 'globalSearchUpdateTask' not in view + sidebar
 assert 'Task.sleep' not in sidebar
 assert 'if !newTracks.isEmpty' not in table
 assert '.onDisappear {\n                sortTask?.cancel()' in table
-assert 'oldValue.isEmpty && !newValue.isEmpty' in content
-assert 'libraryCachedTracks = libraryManager.searchResults' in content
+assert '.onChange(of: libraryManager.globalSearchText) { _, query in\n            handleGlobalSearchChange(query)' in content
 PY
 cat > "$test_dir/Harness.swift" <<'SWIFT'
 import Foundation

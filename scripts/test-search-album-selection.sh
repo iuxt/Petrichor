@@ -4,13 +4,16 @@ cd "$(dirname "$0")/.."
 test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 
-# Exercise the actual sidebar row, tap handler and album filters without opening a library.
+# Exercise the actual sidebar and toolbar selection handlers without opening a library.
 sed -n '/^enum Icons {/,/^}/p' Utilities/Constants.swift > "$test_dir/Icons.swift"
 {
     echo 'import Foundation'
     sed -n '/^protocol SidebarItem:/,/^}/p; /^struct LibrarySidebarItem:/,/^}/p' Views/Components/Sidebar/SidebarProtocol.swift
     echo 'extension Selection {'
     sed -n '/    private func handleItemSelection(/,/^    }/p' Views/Library/LibrarySidebarView.swift | sed 's/private func/func/'
+    echo '}'
+    echo 'extension ToolbarSearch {'
+    sed -n '/    private func handleGlobalSearchChange(/,/^    }/p; /    private func selectAllLibrarySearchResults(/,/^    }/p' Views/Main/ContentView.swift | sed 's/private func/func/'
     echo '}'
 } > "$test_dir/Sidebar.swift"
 
@@ -33,6 +36,20 @@ struct Track: Hashable {
 final class Selection {
     var selectedFilterItem: LibraryFilterItem?
     func selectAllSearchResults() { selectedFilterItem = .allItem(for: .albums, totalCount: 6) }
+}
+struct Animation { static func easeInOut(duration: Double) -> Self { Self() } }
+func withAnimation(_ animation: Animation, _ changes: () -> Void) { changes() }
+
+final class ToolbarSearch {
+    enum Tab { case home, library }
+    struct Library { var searchResults: [Track] = [] }
+
+    var selectedTab: Tab = .home
+    var libraryManager = Library()
+    let libraryFilterType: LibraryFilterType = .albums
+    var libraryFilterItem: LibraryFilterItem?
+    var librarySelectedSidebarItem: LibrarySidebarItem?
+    var libraryCachedTracks: [Track] = []
 }
 
 // The supplied order represents FTS rank. The two releases have equal counts.
@@ -65,6 +82,23 @@ for item in items where item.albumId == nil {
 selection.handleItemSelection(LibrarySidebarItem(allItemFor: .albums, count: tracks.count))
 precondition(selection.selectedFilterItem?.isAllItem == true)
 print("Same-title album selection and ranked track membership passed")
+
+let toolbarSearch = ToolbarSearch()
+toolbarSearch.handleGlobalSearchChange("林忆莲")
+precondition(toolbarSearch.selectedTab == .library)
+
+// Narrow the first search by album, then replace its text without clearing it.
+let albumRow = LibrarySidebarItem(filterItem: items.first { $0.albumId == 10 }!)
+selection.handleItemSelection(albumRow)
+toolbarSearch.libraryFilterItem = selection.selectedFilterItem
+toolbarSearch.librarySelectedSidebarItem = albumRow
+toolbarSearch.libraryCachedTracks = tracks.filter(selection.selectedFilterItem!.matches)
+toolbarSearch.libraryManager.searchResults = tracks.filter { $0.albumId == 20 }
+toolbarSearch.handleGlobalSearchChange("其他歌曲")
+precondition(toolbarSearch.libraryFilterItem?.isAllItem == true)
+precondition(toolbarSearch.librarySelectedSidebarItem == LibrarySidebarItem(allItemFor: .albums, count: 2))
+precondition(toolbarSearch.libraryCachedTracks.map(\.id) == [4, 2])
+print("Replacing a search after choosing an album restores all ranked matches")
 SWIFT
 swiftc Models/Core/LibraryFilterItem.swift Models/Enums/LibraryFilterType.swift "$test_dir"/*.swift -o "$test_dir/test"
 "$test_dir/test"

@@ -191,8 +191,8 @@ struct ContentView: View {
         .onChange(of: rightSidebarContent) { _, newValue in
             mainWindowPanelState = MainWindowPanelState(content: newValue)
         }
-        .onChange(of: libraryManager.globalSearchText) { oldValue, newValue in
-            handleGlobalSearchChange(oldValue: oldValue, newValue: newValue)
+        .onChange(of: libraryManager.globalSearchText) { _, query in
+            handleGlobalSearchChange(query)
         }
         .onChange(of: showFoldersTab) { _, newValue in
             if !newValue && selectedTab == .folders {
@@ -488,12 +488,11 @@ struct ContentView: View {
         }
     }
 
-    private func handleGlobalSearchChange(oldValue: String, newValue: String) {
-        if oldValue.isEmpty && !newValue.isEmpty {
-            selectAllLibrarySearchResults()
-        }
+    private func handleGlobalSearchChange(_ query: String) {
+        guard !query.isEmpty else { return }
+        selectAllLibrarySearchResults()
 
-        if !newValue.isEmpty && selectedTab != .library {
+        if selectedTab != .library {
             withAnimation(.easeInOut(duration: 0.25)) {
                 selectedTab = .library
             }
