@@ -154,28 +154,21 @@ sudo xattr -r -d com.apple.quarantine /Applications/Petrichor.app
 xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
 ```
 
-本地构建并安装使用仓库根目录的 [build.sh](build.sh)：
+使用仓库根目录的 [build.sh](build.sh) 构建并安装客户端：
 
 ```bash
 ./build.sh
 ```
 
-脚本默认构建当前 Mac 架构的 Release 应用，不需要开发签名证书或公证，不生成 DMG。构建成功后先正常退出正在运行的 Petrichor，再安装到 `/Applications/Petrichor.app` 并替换旧版本，随后自动启动新版本。应用未能退出时会停止安装，保留旧版本。目录权限不足时会通过 `sudo` 请求管理员权限。
+构建成功后，脚本正常退出正在运行的 Petrichor，将新 App 安装到 `/Applications/Petrichor.app`，清除 `com.apple.quarantine` 属性并启动。应用未能退出时会保留旧版本。可用 `--install-dir <目录>` 更改安装位置，或用 `--no-install` 仅构建 App。构建前会校验版本一致性，可用 `--no-check` 跳过。
 
-使用 `./build.sh --universal` 构建通用版，或用 `./build.sh --no-install` 仅构建（不退出或启动应用）；应用和构建日志保存在 `build/local-AppleSilicon/`、`build/local-Intel/` 或 `build/local-Universal/` 中。可通过 `--install-dir <目录>` 更改安装位置。
+`./build.sh --dmg` 将本机架构的未签名 DMG 和 SHA256 校验文件写入 `build/installers/`。GitHub Actions 使用 `./build.sh --dmg --universal` 生成通用版 Release 安装包。可用 `--arm-only`、`--intel-only` 指定单一架构，或用 `--output-dir <目录>` 指定安装包位置。
 
-GitHub Actions 继续使用 [发布打包脚本](scripts/build-installer.sh) 生成通用版 DMG、SHA256 校验文件并发布 Release。开发与验证约定见 [AGENTS.md](AGENTS.md)。
-
-### 版本与客户端打包
+### 版本
 
 根目录 [VERSION](VERSION) 是唯一版本来源。使用 `./scripts/version.py get` 查看，使用 `check` 校验 Xcode、Swift 和 Hugo 的同步值。用 `bump-patch`、`bump-minor` 或 `bump-major` 递增版本，也可以编辑 `VERSION` 后运行 `./scripts/version.py sync`。
 
-```bash
-bash scripts/build.py
-bash scripts/build.py --universal
-```
-
-脚本默认打包本机架构的未签名 macOS DMG，并将安装包和 SHA256 校验文件写入 `build/installers/`。使用 `--universal` 生成同时支持 Apple Silicon 和 Intel 的通用包，或使用 `--arm-only`、`--intel-only` 指定单一架构。构建前会校验版本一致性，可用 `--no-check` 跳过。
+开发与验证约定见 [AGENTS.md](AGENTS.md)。
 
 ### 鸣谢
 

@@ -1,35 +1,43 @@
 #!/bin/bash
 
-# Build a local Release app, quit Petrichor, replace it, and launch the new app.
-# GitHub releases continue to use scripts/build-installer.sh.
+# Build and install the app locally, or package it on request.
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_NAME="Petrichor"
 CONFIGURATION="Release"
-ARCH="$(uname -m)"
+ARCH=""
 EXPECTED_VERSION=""
+CHECK_VERSION=true
 VERBOSE=false
-INSTALL=true
-INSTALL_DIR="/Applications"
+MODE=install
+INSTALL_DIR=""
+OUTPUT_DIR=""
+LOCAL_PACKAGE=true
+BYPASS_NOTARY=true
+GENERATE_DS_STORE=false
 
 usage() {
     cat <<EOF
 Usage: $0 [options]
-Build a local Release app without a signing certificate or notarization,
-then quit Petrichor, replace it in /Applications, and launch the new version.
-No DMG is created.
+Build and install Petrichor in /Applications, then launch the new app.
 
   --universal          Build for both Intel and Apple Silicon
   --intel-only         Build for Intel
   --arm-only           Build for Apple Silicon
+  --dmg                Package an unsigned DMG in build/installers/
+  --separate           Package separate Intel and Apple Silicon DMGs
   --version <version>  Require VERSION to match this value
+  --no-check           Skip the version consistency check
   --verbose            Show full build output
-  --no-install         Build the app without installing it
+  --output-dir <path>  Write packages to a different directory
+  --install            Build, install, and launch the app (default)
+  --no-install         Build the app bundle only
   --install-dir <path> Install to another directory (default: /Applications)
+  --signed             Sign and notarize the DMG (universal by default)
+  --bypass-notary      Sign the DMG without notarizing it
+  --generate-ds-store  Regenerate the installer window layout asset
   --help               Show this help
-
-GitHub release packaging: scripts/build-installer.sh
 EOF
 }
 
@@ -40,35 +48,68 @@ while [ "$#" -gt 0 ]; do
         --universal) ARCH="x86_64 arm64"; shift ;;
         --intel-only) ARCH="x86_64"; shift ;;
         --arm-only) ARCH="arm64"; shift ;;
-        --version|--install-dir)
+        --separate) ARCH=separate; shift ;;
+        --version|--install-dir|--output-dir)
             [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != --* ]] || fail "$1 requires a value"
-            if [ "$1" = --version ]; then EXPECTED_VERSION="$2"; else INSTALL_DIR="$2"; fi
+            case "$1" in
+                --version) EXPECTED_VERSION="$2" ;;
+                --install-dir) INSTALL_DIR="$2" ;;
+                --output-dir) OUTPUT_DIR="$2" ;;
+            esac
             shift 2
             ;;
+        --no-check) CHECK_VERSION=false; shift ;;
         --verbose) VERBOSE=true; shift ;;
-        --no-install) INSTALL=false; shift ;;
+        --dmg) MODE=package; shift ;;
+        --install) MODE=install; shift ;;
+        --no-install) MODE=app; shift ;;
+        --signed) LOCAL_PACKAGE=false; BYPASS_NOTARY=false; shift ;;
+        --bypass-notary) LOCAL_PACKAGE=false; BYPASS_NOTARY=true; shift ;;
+        --generate-ds-store) GENERATE_DS_STORE=true; shift ;;
         --help|-h) usage; exit 0 ;;
         *) fail "Unknown option: $1 (see --help)" ;;
     esac
 done
 
-required_tools=(xcodebuild python3 ditto)
-if [ "$INSTALL" = true ]; then required_tools+=(pgrep osascript open); fi
-for tool in "${required_tools[@]}"; do
-    command -v "$tool" >/dev/null 2>&1 || fail "Missing required tool: $tool"
-done
+if [ "$MODE" != package ]; then
+    [ -z "$OUTPUT_DIR" ] && [ "$LOCAL_PACKAGE" = true ] &&
+        [ "$GENERATE_DS_STORE" = false ] && [ "$ARCH" != separate ] ||
+        fail "DMG options require --dmg"
+fi
+if [ "$GENERATE_DS_STORE" = true ] && [ "$LOCAL_PACKAGE" = false ]; then
+    fail "--generate-ds-store requires unsigned packaging"
+fi
+
 cd "$PROJECT_ROOT"
 
-./scripts/version.py check
+command -v python3 >/dev/null 2>&1 || fail "Missing required tool: python3"
+if [ "$CHECK_VERSION" = true ]; then ./scripts/version.py check; fi
 VERSION="$(./scripts/version.py get)"
 [ -z "$EXPECTED_VERSION" ] || [ "$EXPECTED_VERSION" = "$VERSION" ] || fail "--version must match VERSION ($VERSION)"
 
+if [ -z "$ARCH" ]; then
+    if [ "$LOCAL_PACKAGE" = false ]; then ARCH="x86_64 arm64"; else ARCH="$(uname -m)"; fi
+fi
 case "$ARCH" in
-    arm64) SUFFIX="AppleSilicon" ;;
-    x86_64) SUFFIX="Intel" ;;
-    "x86_64 arm64") SUFFIX="Universal" ;;
+    arm64) SUFFIX=AppleSilicon; DISPLAY_NAME="Apple Silicon" ;;
+    x86_64) SUFFIX=Intel; DISPLAY_NAME=Intel ;;
+    "x86_64 arm64") SUFFIX=Universal; DISPLAY_NAME=Universal ;;
+    separate) ;;
     *) fail "Unsupported architecture: $ARCH" ;;
 esac
+
+if [ "$MODE" = package ]; then
+    OUTPUT_DIR="${OUTPUT_DIR:-$PROJECT_ROOT/build/installers}"
+    source "$PROJECT_ROOT/scripts/installer.sh"
+    package_installer
+    exit
+fi
+
+required_tools=(xcodebuild ditto)
+if [ "$MODE" = install ]; then required_tools+=(pgrep osascript xattr open); fi
+for tool in "${required_tools[@]}"; do
+    command -v "$tool" >/dev/null 2>&1 || fail "Missing required tool: $tool"
+done
 
 BUILD_DIR="$PROJECT_ROOT/build/local-$SUFFIX"
 DERIVED_DATA="$BUILD_DIR/DerivedData"
@@ -102,8 +143,9 @@ rm -rf "$PACKAGED_APP"
 ditto "$BUILT_APP" "$PACKAGED_APP"
 printf 'App built: %s\n' "$PACKAGED_APP"
 
-if [ "$INSTALL" = false ]; then exit 0; fi
+if [ "$MODE" = app ]; then exit 0; fi
 
+INSTALL_DIR="${INSTALL_DIR:-/Applications}"
 USE_SUDO=false
 if [ ! -w "$INSTALL_DIR" ]; then
     # New custom directories can be created without sudo when their parent is writable.
@@ -130,8 +172,15 @@ install_command() {
     if [ "$USE_SUDO" = true ]; then sudo "$@"; else "$@"; fi
 }
 STAGE_DIR="$(install_command mktemp -d "$INSTALL_DIR/.Petrichor-install.XXXXXX")"
+REPLACE_PENDING=false
 cleanup_install() {
     local status=$?
+    if [ "$REPLACE_PENDING" = true ] && [ -e "$TARGET_APP" ]; then
+        if ! install_command mv "$TARGET_APP" "$STAGE_DIR/failed.app"; then
+            printf 'Could not roll back the new app. Recovery files are in %s\n' "$STAGE_DIR" >&2
+            return 1
+        fi
+    fi
     if [ -d "$STAGE_DIR/previous.app" ] && [ ! -e "$TARGET_APP" ]; then
         if ! install_command mv "$STAGE_DIR/previous.app" "$TARGET_APP"; then
             printf 'Could not restore the previous app; it is preserved at %s/previous.app\n' "$STAGE_DIR" >&2
@@ -167,7 +216,11 @@ fi
 if [ -d "$TARGET_APP" ]; then
     install_command mv "$TARGET_APP" "$STAGE_DIR/previous.app"
 fi
+REPLACE_PENDING=true
 install_command mv "$STAGE_DIR/$APP_NAME.app" "$TARGET_APP"
+install_command xattr -rsd com.apple.quarantine "$TARGET_APP" ||
+    fail "Could not remove the quarantine attribute from $TARGET_APP"
+REPLACE_PENDING=false
 printf 'Installed: %s\n' "$TARGET_APP"
 open "$TARGET_APP" || fail "App installed, but could not launch $TARGET_APP"
 printf 'Started: %s\n' "$TARGET_APP"

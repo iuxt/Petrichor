@@ -37,11 +37,12 @@ jobs:
         run: |
           set -euo pipefail
 
-          scripts/build-installer.sh --local --universal
+          ./build.sh --dmg --universal
 
       - name: Prepare release notes
         env:
           VERSION: ${{ steps.build.outputs.version }}
+          DMG_PATH: ${{ steps.build.outputs['dmg-path'] }}
         run: |
           set -euo pipefail
 
@@ -56,7 +57,7 @@ jobs:
             printf '按提示输入 Mac 管理员密码（输入时不会显示字符），完成后重新打开 Petrichor。此命令会移除该应用的下载隔离属性；如果安装在其他位置，请替换命令中的应用路径。\n\n'
             printf 'SHA256 checksums:\n\n'
             printf '```text\n'
-            cat build/*.sha256
+            cat "$DMG_PATH.sha256"
             printf '```\n'
           } > release-notes.md
 
@@ -64,10 +65,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.build.outputs.version }}
+          DMG_PATH: ${{ steps.build.outputs['dmg-path'] }}
         run: |
           set -euo pipefail
 
-          assets=(build/*.dmg build/*.sha256)
+          assets=("$DMG_PATH" "$DMG_PATH.sha256")
 
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" \

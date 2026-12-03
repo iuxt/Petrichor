@@ -1,8 +1,4 @@
-#!/bin/bash
-
-# build-installer.sh - Build and create a DMG installer for Petrichor
-
-set -e  # Exit on error
+# Internal DMG packaging support for the root build.sh entry point.
 
 # Configuration
 APP_NAME="Petrichor"
@@ -581,25 +577,6 @@ create_local_installer() {
     return 0
 }
 
-# Print usage
-print_usage() {
-    echo "Usage: $0 [options]"
-    echo "Options:"
-    echo "  --version <version>  Require VERSION to match this value"
-    echo "  --no-check          Skip the version consistency check"
-    echo "  --output-dir <path> Write packages to this directory (default: build/)"
-    echo "  --verbose           Show full build output"
-    echo "  --universal         Build universal binary (default)"
-    echo "  --intel-only        Build Intel-only installer"
-    echo "  --arm-only          Build Apple Silicon-only installer"
-    echo "  --separate          Build separate Intel and Apple Silicon installers"
-    echo "  --local             Build unsigned local DMG without signing or notarization"
-    echo "                      Defaults to this Mac's architecture unless an arch option is set"
-    echo "  --generate-ds-store Regenerate scripts/assets/installer.DS_Store from a local layout DMG"
-    echo "  --bypass-notary     Skip notarization (still signs with Developer ID)"
-    echo "  --help              Show this help message"
-}
-
 # Print bypass instructions
 print_bypass_instructions() {
     if [ -n "$DEVELOPER_ID" ] && [ "$DEVELOPER_ID" != "-" ]; then
@@ -656,203 +633,170 @@ print_local_instructions() {
     echo -e "  4. If still blocked, go to System Settings → Privacy & Security and click Open Anyway\n"
 }
 
-# Parse arguments
-EXPECTED_VERSION=""
-CHECK_VERSION=true
-OUTPUT_DIR="$SCRIPT_DIR/../build"
-VERBOSE=false
-BUILD_UNIVERSAL=true
-BUILD_INTEL=false
-BUILD_ARM=false
-BYPASS_NOTARY=false
-LOCAL_PACKAGE=false
-ARCH_OPTION_SET=false
-GENERATE_DS_STORE=false
-
-while [[ $# -gt 0 ]]; do
-    case $1 in
-        --version|--output-dir)
-            if [ "$#" -lt 2 ] || [ -z "$2" ] || [[ "$2" == --* ]]; then
-                error "$1 requires a value"
-                exit 1
-            fi
-            if [ "$1" = --version ]; then
-                EXPECTED_VERSION="$2"
-            else
-                OUTPUT_DIR="$2"
-            fi
-            shift 2
-            ;;
-        --no-check) CHECK_VERSION=false; shift ;;
-        --verbose) VERBOSE=true; shift ;;
-        --universal) BUILD_UNIVERSAL=true; BUILD_INTEL=false; BUILD_ARM=false; ARCH_OPTION_SET=true; shift ;;
-        --intel-only) BUILD_INTEL=true; BUILD_UNIVERSAL=false; BUILD_ARM=false; ARCH_OPTION_SET=true; shift ;;
-        --arm-only) BUILD_ARM=true; BUILD_UNIVERSAL=false; BUILD_INTEL=false; ARCH_OPTION_SET=true; shift ;;
-        --separate) BUILD_UNIVERSAL=false; BUILD_INTEL=true; BUILD_ARM=true; ARCH_OPTION_SET=true; shift ;;
-        --local) LOCAL_PACKAGE=true; BYPASS_NOTARY=true; shift ;;
-        --generate-ds-store) GENERATE_DS_STORE=true; LOCAL_PACKAGE=true; BYPASS_NOTARY=true; shift ;;
-        --bypass-notary) BYPASS_NOTARY=true; shift ;;
-        --help) print_usage; exit 0 ;;
-        *) error "Unknown option: $1"; exit 1 ;;
-    esac
-done
-
-if [ "$LOCAL_PACKAGE" = true ] && [ "$ARCH_OPTION_SET" = false ]; then
-    BUILD_UNIVERSAL=false
-    if [ "$(uname -m)" = "arm64" ]; then
-        BUILD_ARM=true
+package_architecture() {
+    if [ "$LOCAL_PACKAGE" = true ]; then
+        create_local_installer "$@"
     else
-        BUILD_INTEL=true
+        create_installer "$@"
     fi
-fi
+}
 
-cd "$SCRIPT_DIR/.." || exit 1
-if [ "$CHECK_VERSION" = true ]; then
-    ./scripts/version.py check
-fi
-VERSION="$(./scripts/version.py get)"
-if [ -n "$EXPECTED_VERSION" ] && [ "$EXPECTED_VERSION" != "$VERSION" ]; then
-    error "--version must match VERSION ($VERSION)"
-    exit 1
-fi
+package_installer() (
+    # Bash 3 treats empty arrays as unset under nounset.
+    set +u
 
-# Validate environment variables based on mode
-if [ "$LOCAL_PACKAGE" = true ]; then
-    warning "Local packaging mode - building unsigned DMG without signing or notarization"
-elif [ "$BYPASS_NOTARY" = false ]; then
-    # Full notarization requires Developer ID
-    if [ -z "$TEAM_ID" ] || [ -z "$DEVELOPER_ID" ]; then
-        error "Missing required environment variables for notarization!"
-        echo ""
-        echo "Please set the following environment variables:"
-        echo "  export PETRICHOR_TEAM_ID=\"your-team-id\""
-        echo "  export PETRICHOR_DEVELOPER_ID=\"Developer ID Application: Your Name (TEAMID)\""
-        echo ""
-        echo "Example:"
-        echo "  export PETRICHOR_TEAM_ID=\"ABCD1234XY\""
-        echo "  export PETRICHOR_DEVELOPER_ID=\"Developer ID Application: John Doe (ABCD1234XY)\""
-        echo ""
-        echo "Or run with --bypass-notary to skip notarization"
-        exit 1
-    fi
-else
-    # Bypass mode - check if we have Developer ID, otherwise use free account
-    if [ -z "$TEAM_ID" ] || [ -z "$DEVELOPER_ID" ]; then
-        warning "No Developer ID found - will use free Apple Developer account"
-        warning "⚠️  The app will be signed with a development certificate that:"
-        warning "   • Expires after 7 days"
-        warning "   • May only work on this machine"
-        warning "   • Cannot be distributed to other users"
-        echo ""
-        echo "This is suitable for personal use and testing only."
-        echo ""
-        read -p "Continue with development signing? (y/n) " -n 1 -r
-        echo
-        if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+    # Validate environment variables based on mode
+    if [ "$LOCAL_PACKAGE" = true ]; then
+        warning "Local packaging mode - building unsigned DMG without signing or notarization"
+    elif [ "$BYPASS_NOTARY" = false ]; then
+        # Full notarization requires Developer ID
+        if [ -z "$TEAM_ID" ] || [ -z "$DEVELOPER_ID" ]; then
+            error "Missing required environment variables for notarization!"
+            echo ""
+            echo "Please set the following environment variables:"
+            echo "  export PETRICHOR_TEAM_ID=\"your-team-id\""
+            echo "  export PETRICHOR_DEVELOPER_ID=\"Developer ID Application: Your Name (TEAMID)\""
+            echo ""
+            echo "Example:"
+            echo "  export PETRICHOR_TEAM_ID=\"ABCD1234XY\""
+            echo "  export PETRICHOR_DEVELOPER_ID=\"Developer ID Application: John Doe (ABCD1234XY)\""
+            echo ""
+            echo "Or run with --bypass-notary to skip notarization"
             exit 1
         fi
-        TEAM_ID=""
-        DEVELOPER_ID=""
     else
-        info "Using Developer ID for signing (without notarization)"
-    fi
-fi
-
-# Check for notarization credentials (skip if bypassing)
-if [ "$BYPASS_NOTARY" = false ]; then
-    if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" &>/dev/null; then
-        error "Notarization credentials not found!"
-        error "Please run: xcrun notarytool store-credentials '$NOTARY_PROFILE'"
-        error "  --apple-id 'your-apple-id@email.com'"
-        error "  --team-id '$TEAM_ID'"
-        error "  --password 'your-app-specific-password'"
-        exit 1
-    fi
-else
-    if [ "$LOCAL_PACKAGE" = true ]; then
-        warning "Bypassing signing and notarization for local package"
-    else
-        warning "Bypassing notarization - app will be signed but not notarized"
-    fi
-fi
-
-# Check requirements
-check_requirements
-
-# Stage each build separately from previous installers and local app builds.
-mkdir -p "$OUTPUT_DIR"
-OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
-BUILD_DIR="$(mktemp -d "$OUTPUT_DIR/.petrichor-installer.XXXXXX")"
-trap 'rm -rf "$BUILD_DIR"' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-log "Building $APP_NAME version $VERSION"
-
-# Build based on selected options
-if [ "$LOCAL_PACKAGE" = true ]; then
-    [ "$BUILD_UNIVERSAL" = true ] && create_local_installer "x86_64 arm64" "Universal" "Universal"
-    [ "$BUILD_INTEL" = true ] && [ "$BUILD_UNIVERSAL" = false ] && create_local_installer "x86_64" "Intel" "Intel"
-    [ "$BUILD_ARM" = true ] && [ "$BUILD_UNIVERSAL" = false ] && create_local_installer "arm64" "AppleSilicon" "Apple Silicon"
-else
-    [ "$BUILD_UNIVERSAL" = true ] && create_installer "x86_64 arm64" "Universal" "Universal"
-    [ "$BUILD_INTEL" = true ] && [ "$BUILD_UNIVERSAL" = false ] && create_installer "x86_64" "Intel" "Intel"
-    [ "$BUILD_ARM" = true ] && [ "$BUILD_UNIVERSAL" = false ] && create_installer "arm64" "AppleSilicon" "Apple Silicon"
-fi
-
-DMGS=()
-for dmg in "$BUILD_DIR"/*.dmg; do
-    [ -f "$dmg" ] || continue
-    mv -f "$dmg" "$dmg.sha256" "$OUTPUT_DIR/"
-    DMGS+=("$OUTPUT_DIR/$(basename "$dmg")")
-done
-
-# Summary
-echo -e "\n${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${GREEN}✅ Build completed successfully!${NC}"
-echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}\n"
-
-# List all created DMGs
-for dmg in "${DMGS[@]}"; do
-    if [ -f "$dmg" ]; then
-        printf '📦 %s\n' "$dmg"
-        echo -e "   📱 Version: ${GREEN}$VERSION${NC}"
-        echo -e "   📏 Size: ${GREEN}$(du -h "$dmg" | cut -f1)${NC}"
-        echo -e "   📋 SHA256: ${GREEN}$(cat "$dmg.sha256" | awk '{print $1}')${NC}"
-        if [ "$BYPASS_NOTARY" = true ]; then
-            if [ "$LOCAL_PACKAGE" = true ]; then
-                echo -e "   ⚠️  ${YELLOW}Unsigned local build${NC}"
-            elif [ -n "$DEVELOPER_ID" ] && [ "$DEVELOPER_ID" != "-" ]; then
-                echo -e "   ⚠️  ${YELLOW}Signed but not notarized${NC}"
-            else
-                echo -e "   ⚠️  ${YELLOW}Development build (expires in 7 days)${NC}"
+        # Bypass mode - check if we have Developer ID, otherwise use free account
+        if [ -z "$TEAM_ID" ] || [ -z "$DEVELOPER_ID" ]; then
+            warning "No Developer ID found - will use free Apple Developer account"
+            warning "⚠️  The app will be signed with a development certificate that:"
+            warning "   • Expires after 7 days"
+            warning "   • May only work on this machine"
+            warning "   • Cannot be distributed to other users"
+            echo ""
+            echo "This is suitable for personal use and testing only."
+            echo ""
+            read -p "Continue with development signing? (y/n) " -n 1 -r
+            echo
+            if [[ ! $REPLY =~ ^[Yy]$ ]]; then
+                exit 1
             fi
+            TEAM_ID=""
+            DEVELOPER_ID=""
         else
-            echo -e "   ✅ Notarized and ready for distribution"
+            info "Using Developer ID for signing (without notarization)"
         fi
-        echo ""
     fi
-done
 
-# Show bypass instructions if applicable
-if [ "$LOCAL_PACKAGE" = true ]; then
-    print_local_instructions
-elif [ "$BYPASS_NOTARY" = true ]; then
-    print_bypass_instructions
-fi
+    # Check for notarization credentials (skip if bypassing)
+    if [ "$BYPASS_NOTARY" = false ]; then
+        if ! xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" &>/dev/null; then
+            error "Notarization credentials not found!"
+            error "Please run: xcrun notarytool store-credentials '$NOTARY_PROFILE'"
+            error "  --apple-id 'your-apple-id@email.com'"
+            error "  --team-id '$TEAM_ID'"
+            error "  --password 'your-app-specific-password'"
+            exit 1
+        fi
+    else
+        if [ "$LOCAL_PACKAGE" = true ]; then
+            warning "Bypassing signing and notarization for local package"
+        else
+            warning "Bypassing notarization - app will be signed but not notarized"
+        fi
+    fi
 
-# GitHub Actions outputs (for the first DMG found)
-if [ -n "$GITHUB_ACTIONS" ]; then
+    # Check requirements
+    check_requirements
+
+    # Stage each build separately from previous installers and local app builds.
+    mkdir -p "$OUTPUT_DIR"
+    OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
+    BUILD_DIR="$(mktemp -d "$OUTPUT_DIR/.petrichor-installer.XXXXXX")"
+    trap 'rm -rf "$BUILD_DIR"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    log "Building $APP_NAME version $VERSION"
+
+    if [ "$ARCH" = separate ]; then
+        package_architecture x86_64 Intel Intel
+        package_architecture arm64 AppleSilicon "Apple Silicon"
+    else
+        package_architecture "$ARCH" "$SUFFIX" "$DISPLAY_NAME"
+    fi
+
+    DMGS=()
+    for dmg in "$BUILD_DIR"/*.dmg; do
+        [ -f "$dmg" ] || continue
+        DMGS+=("$OUTPUT_DIR/$(basename "$dmg")")
+    done
+
+    # Concurrent builds stage separately and serialize publication of the package/checksum pair.
+    python3 - "$BUILD_DIR" "$OUTPUT_DIR" <<'PYTHON'
+import fcntl
+import os
+from pathlib import Path
+import sys
+
+staging, output = map(Path, sys.argv[1:])
+directory = os.open(output, os.O_RDONLY)
+try:
+    fcntl.flock(directory, fcntl.LOCK_EX)
+    for dmg in staging.glob("*.dmg"):
+        checksum = dmg.with_suffix(".dmg.sha256")
+        os.replace(dmg, output / dmg.name)
+        os.replace(checksum, output / checksum.name)
+finally:
+    os.close(directory)
+PYTHON
+
+    # Summary
+    echo -e "\n${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
+    echo -e "${GREEN}✅ Build completed successfully!${NC}"
+    echo -e "${GREEN}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}\n"
+
+    # List all created DMGs
     for dmg in "${DMGS[@]}"; do
         if [ -f "$dmg" ]; then
-            {
-                echo "dmg-path=$dmg"
-                echo "dmg-name=$(basename "$dmg")"
-                echo "version=$VERSION"
-                echo "sha256=$(cat "$dmg.sha256" | awk '{print $1}')"
-            } >> "$GITHUB_OUTPUT"
-            break
+            printf '📦 %s\n' "$dmg"
+            echo -e "   📱 Version: ${GREEN}$VERSION${NC}"
+            echo -e "   📏 Size: ${GREEN}$(du -h "$dmg" | cut -f1)${NC}"
+            echo -e "   📋 SHA256: ${GREEN}$(cat "$dmg.sha256" | awk '{print $1}')${NC}"
+            if [ "$BYPASS_NOTARY" = true ]; then
+                if [ "$LOCAL_PACKAGE" = true ]; then
+                    echo -e "   ⚠️  ${YELLOW}Unsigned local build${NC}"
+                elif [ -n "$DEVELOPER_ID" ] && [ "$DEVELOPER_ID" != "-" ]; then
+                    echo -e "   ⚠️  ${YELLOW}Signed but not notarized${NC}"
+                else
+                    echo -e "   ⚠️  ${YELLOW}Development build (expires in 7 days)${NC}"
+                fi
+            else
+                echo -e "   ✅ Notarized and ready for distribution"
+            fi
+            echo ""
         fi
     done
-fi
 
-log "Done!"
+    # Show bypass instructions if applicable
+    if [ "$LOCAL_PACKAGE" = true ]; then
+        print_local_instructions
+    elif [ "$BYPASS_NOTARY" = true ]; then
+        print_bypass_instructions
+    fi
+
+    # GitHub Actions outputs (for the first DMG found)
+    if [ -n "$GITHUB_ACTIONS" ]; then
+        for dmg in "${DMGS[@]}"; do
+            if [ -f "$dmg" ]; then
+                {
+                    echo "dmg-path=$dmg"
+                    echo "dmg-name=$(basename "$dmg")"
+                    echo "version=$VERSION"
+                    echo "sha256=$(cat "$dmg.sha256" | awk '{print $1}')"
+                } >> "$GITHUB_OUTPUT"
+                break
+            fi
+        done
+    fi
+
+    log "Done!"
+)

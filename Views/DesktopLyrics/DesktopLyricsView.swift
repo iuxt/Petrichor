@@ -19,8 +19,10 @@ struct DesktopLyricsView: View {
     @State private var dragStartMouse: CGPoint?
 
     private let horizontalPadding: CGFloat = 24
-    private let currentLineSize: CGFloat = 28
-    private var nextLineSize: CGFloat { currentLineSize * 0.85 }
+    private let lyricFontSize: CGFloat = 26
+    private let lyricRowHeight: CGFloat = 36
+    private let lyricRowSpacing: CGFloat = 6
+    private let statusFontSize: CGFloat = 28
 
     init(provider: DesktopLyricsLineProvider) {
         _provider = StateObject(wrappedValue: provider)
@@ -87,28 +89,30 @@ struct DesktopLyricsView: View {
             statusText("Lyrics Failed to Load")
         case .lyrics(let lines):
             let rows = [lines.current, lines.next].compactMap { $0 }
-            VStack(spacing: 8) {
+            VStack(spacing: lyricRowSpacing) {
                 ForEach(rows) { line in
                     lyricsRow(line, isCurrent: line.id == lines.current.id)
+                        .frame(height: lyricRowHeight)
                         .transition(rowTransition)
                 }
                 if lines.next == nil {
-                    Text(" ").font(nextLineFont).hidden()
+                    Color.clear.frame(height: lyricRowHeight)
                 }
             }
             .id(reduceMotion ? lines.current.id : nil)
             .transition(.opacity)
             .clipped()
-            .animation(.easeInOut(duration: 0.28), value: rows.map(\.id))
+            .animation(.easeInOut(duration: 0.22), value: rows.map(\.id))
             .textShadowForDesktopLyrics()
         }
     }
 
     private var rowTransition: AnyTransition {
         if reduceMotion { return .opacity }
+        let rowDistance = lyricRowHeight + lyricRowSpacing
         return .asymmetric(
-            insertion: .offset(y: 38).combined(with: .opacity),
-            removal: .offset(y: -38).combined(with: .opacity)
+            insertion: .offset(y: rowDistance),
+            removal: .offset(y: -rowDistance).combined(with: .opacity)
         )
     }
 
@@ -127,15 +131,15 @@ struct DesktopLyricsView: View {
                     sampleTime: provider.rendererSampleTime,
                     isPlaying: active && playbackManager.isPlaying,
                     fontName: desktopLyricsFontName == LyricsFontSettings.systemFontName ? nil : desktopLyricsFontName,
-                    fontSize: isCurrent ? currentLineSize : nextLineSize,
-                    fontWeight: isCurrent ? .semibold : .regular,
+                    fontSize: lyricFontSize,
+                    fontWeight: .regular,
                     activeColor: active ? .primary : .secondary,
                     inactiveColor: .secondary,
                     lineLimit: 1
                 )
             } else {
                 Text(line.text)
-                    .font(isCurrent ? currentLineFont : nextLineFont)
+                    .font(desktopFont(size: lyricFontSize, weight: .regular))
                     .foregroundStyle(active ? Color.primary : Color.secondary)
                     .lineLimit(1)
             }
@@ -144,7 +148,7 @@ struct DesktopLyricsView: View {
 
     private func statusText(_ key: LocalizedStringKey) -> some View {
         Text(key)
-            .font(currentLineFont)
+            .font(desktopFont(size: statusFontSize, weight: .semibold))
             .foregroundStyle(.secondary)
             .lineLimit(1)
             .truncationMode(.tail)
@@ -158,14 +162,6 @@ struct DesktopLyricsView: View {
             .fill(Color.black.opacity(0.10))
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .shadow(color: .black.opacity(0.35), radius: 4, x: 0, y: 1)
-    }
-
-    private var currentLineFont: Font {
-        desktopFont(size: currentLineSize, weight: .semibold)
-    }
-
-    private var nextLineFont: Font {
-        desktopFont(size: nextLineSize, weight: .regular)
     }
 
     private func desktopFont(size: CGFloat, weight: Font.Weight) -> Font {

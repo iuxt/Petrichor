@@ -33,6 +33,9 @@ mkdir -p "$app/Contents/MacOS"
 printf '#!/bin/bash\nexit 0\n' > "$app/Contents/MacOS/Petrichor"
 chmod +x "$app/Contents/MacOS/Petrichor"
 printf 'new version\n' > "$app/version"
+/usr/bin/xattr -w com.apple.quarantine 0081 "$app"
+/usr/bin/xattr -w com.apple.quarantine 0081 "$app/Contents/MacOS/Petrichor"
+/usr/bin/xattr -w org.Petrichor.test keep "$app"
 SH
 
 cat > "$tmpdir/bin/ditto" <<'SH'
@@ -82,11 +85,25 @@ else
 fi
 SH
 
+cat > "$tmpdir/bin/xattr" <<'SH'
+#!/bin/bash
+[ "$1" = -rsd ] && [ "$2" = com.apple.quarantine ] || exit 53
+[ "$(cat "$3/version")" = 'new version' ] || exit 54
+printf 'quarantine\n' >> "$MOCK_EVENTS"
+if [ "${MOCK_XATTR_FAIL:-false}" = true ]; then exit 55; fi
+/usr/bin/xattr "$@"
+SH
+
 cat > "$tmpdir/bin/open" <<'SH'
 #!/bin/bash
 printf 'launch\n' >> "$MOCK_EVENTS"
 [ ! -f "$MOCK_RUNNING" ] || exit 50
 [ "$(cat "$1/version")" = 'new version' ] || exit 51
+if /usr/bin/xattr -p com.apple.quarantine "$1" >/dev/null 2>&1 ||
+    /usr/bin/xattr -p com.apple.quarantine "$1/Contents/MacOS/Petrichor" >/dev/null 2>&1; then
+    exit 56
+fi
+[ "$(/usr/bin/xattr -p org.Petrichor.test "$1")" = keep ] || exit 57
 if [ "${MOCK_LAUNCH_FAIL:-false}" = true ]; then exit 52; fi
 SH
 
@@ -120,6 +137,12 @@ assert_no_staging() {
     [ -z "$(find "$tmpdir/Applications" -name '.Petrichor-install.*' -print)" ] || fail "Install staging was not cleaned up"
 }
 
+# Fail at Xcode before the default invocation can touch the real /Applications.
+if (cd "$tmpdir" && MOCK_BUILD_FAIL=true /bin/bash "$fixture/build.sh") > "$tmpdir/output" 2>&1; then
+    fail "Default build returned success after an Xcode failure"
+fi
+rg -F "$fixture/build/local-" "$MOCK_ARGS" >/dev/null || fail "Default must use the local install build"
+
 seed_old_app
 run_build
 [ "$(cat "$target/version")" = 'new version' ] || fail "New app was not installed"
@@ -127,11 +150,11 @@ run_build
 rg -Fx "ARCHS=$(uname -m)" "$MOCK_ARGS" >/dev/null || fail "Default architecture must match this Mac"
 rg -Fx 'MARKETING_VERSION=1.2.3' "$MOCK_ARGS" >/dev/null || fail "App version must come from VERSION"
 assert_no_staging
-[ "$(cat "$MOCK_EVENTS")" = $'quit\nbackup\nreplace\nlaunch' ] || fail "Expected quit → replace → launch order"
+[ "$(cat "$MOCK_EVENTS")" = $'quit\nbackup\nreplace\nquarantine\nlaunch' ] || fail "Expected quit → replace → clear quarantine → launch order"
 
 seed_old_app
 MOCK_DELAY_QUIT=true run_build
-[ "$(cat "$MOCK_EVENTS")" = $'quit\nstopped\nbackup\nreplace\nlaunch' ] || fail "Replacement did not wait for shutdown"
+[ "$(cat "$MOCK_EVENTS")" = $'quit\nstopped\nbackup\nreplace\nquarantine\nlaunch' ] || fail "Replacement did not wait for shutdown"
 assert_no_staging
 
 rm -rf "$target"
@@ -139,7 +162,7 @@ run_build --universal --version 1.2.3
 [ -x "$target/Contents/MacOS/Petrichor" ] || fail "First installation failed"
 rg -Fx 'ARCHS=x86_64 arm64' "$MOCK_ARGS" >/dev/null || fail "Universal architectures missing"
 assert_no_staging
-[ "$(cat "$MOCK_EVENTS")" = $'replace\nlaunch' ] || fail "First installation must launch without requesting quit"
+[ "$(cat "$MOCK_EVENTS")" = $'replace\nquarantine\nlaunch' ] || fail "First installation must clear quarantine and launch without requesting quit"
 
 if run_build --version 2.0.0; then fail "A version different from VERSION was accepted"; fi
 [ ! -s "$MOCK_EVENTS" ] || fail "Mismatched version changed the running app"
@@ -164,6 +187,12 @@ if MOCK_REPLACE_FAIL=true run_build; then fail "Install replacement failure retu
 assert_old_app
 assert_no_staging
 if rg -Fx 'launch' "$MOCK_EVENTS" >/dev/null; then fail "Failed replacement launched the app"; fi
+
+seed_old_app
+if MOCK_XATTR_FAIL=true run_build; then fail "Quarantine removal failure returned success"; fi
+assert_old_app
+assert_no_staging
+if rg -Fx 'launch' "$MOCK_EVENTS" >/dev/null; then fail "The app launched after quarantine removal failed"; fi
 
 seed_old_app
 if MOCK_QUIT_FAIL=true run_build; then fail "Quit failure returned success"; fi

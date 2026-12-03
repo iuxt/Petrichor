@@ -51,27 +51,15 @@ scripts/test-search-ranking.sh
 scripts/test-localization-format-specifiers.sh
 ```
 
-本地构建 Release，退出正在运行的应用，安装到 `/Applications` 替换旧版本，再自动启动（不生成 DMG）：
+本地构建 Release，正常退出正在运行的应用，安装到 `/Applications`，清除新 App 的隔离属性并启动：
 
 ```sh
 ./build.sh
 ```
 
-仅验证本地构建时使用 `./build.sh --no-install`；可添加 `--universal` 构建通用版。
+使用 `./build.sh --no-install` 仅验证本地构建。使用 `./build.sh --dmg` 生成本机架构的未签名 DMG 和 SHA256 校验文件到 `build/installers/`。GitHub Actions 使用 `./build.sh --dmg --universal` 生成通用版 Release 安装包。仅在用户明确要求时手动创建 Release DMG。
 
-打包未签名的客户端 DMG 和 SHA256 校验文件到 `build/installers/`：
-
-```sh
-bash scripts/build.py
-```
-
-GitHub Actions 保留发布 DMG 的流程；仅在用户明确要求时手动创建 release DMG：
-
-```sh
-scripts/build-installer.sh
-```
-
-安装包脚本可能需要签名、公证、`create-dmg`，以及 `PETRICHOR_TEAM_ID`、`PETRICHOR_DEVELOPER_ID` 等环境变量。
+`--signed` 启用签名和公证，需要配置 `PETRICHOR_TEAM_ID`、`PETRICHOR_DEVELOPER_ID` 和公证凭据。
 
 ## 开发指南
 

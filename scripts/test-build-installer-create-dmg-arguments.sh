@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-script="scripts/build-installer.sh"
+script="scripts/installer.sh"
 workflow=".github/workflows/release.yml"
 
 if rg -n 'npm install --global create-dmg' "$workflow" >/dev/null; then
@@ -109,7 +109,7 @@ if ! rg -n 'compatible_create_dmg_available' "$script" >/dev/null; then
     exit 1
 fi
 
-if ! rg -n -- '--generate-ds-store' "$script" >/dev/null; then
+if ! rg -n -- '--generate-ds-store' build.sh >/dev/null; then
     printf 'build-installer must expose an explicit --generate-ds-store maintainer mode.\n' >&2
     exit 1
 fi

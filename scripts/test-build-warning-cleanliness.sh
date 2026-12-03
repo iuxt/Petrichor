@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-build_script="scripts/build-installer.sh"
+build_script="scripts/installer.sh"
 project_file="Petrichor.xcodeproj/project.pbxproj"
 encodable_record="Vendor/SwiftPM/GRDB.swift/GRDB/Record/EncodableRecord.swift"
 fetchable_record="Vendor/SwiftPM/GRDB.swift/GRDB/Record/FetchableRecord.swift"
@@ -124,7 +124,7 @@ if command -v create-dmg >/dev/null 2>&1; then
 
     wrapper=$(
         BUILD_DIR="$wrapper_tmp" bash -c \
-            'eval "$(awk "{print} /^# Check required tools/{exit}" scripts/build-installer.sh)"; create_dmg_command'
+            'source scripts/installer.sh; create_dmg_command'
     )
 
     if [ "$wrapper" != "$(command -v create-dmg)" ]; then
