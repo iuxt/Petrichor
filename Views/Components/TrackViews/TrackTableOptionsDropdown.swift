@@ -149,6 +149,8 @@ struct TrackTableOptionsDropdown: View {
     @State private var isCustomSort = false
     @AppStorage(NativeTrackTable.columnCustomizationKey)
     private var columnCustomizationData = Data()
+    @AppStorage(NativeTrackTable.columnLayoutKey)
+    private var columnLayoutData = Data()
 
     private var columnCustomization: TableColumnCustomization<Track> {
         NativeTrackTable.columnCustomization(from: columnCustomizationData)
@@ -235,6 +237,7 @@ struct TrackTableOptionsDropdown: View {
 
                 Button(String(appLocalized: "Restore Default Columns")) {
                     columnCustomizationData = Data()
+                    columnLayoutData = Data()
                 }
             }
 

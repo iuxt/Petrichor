@@ -7,6 +7,7 @@ struct NativeTrackTable: NSViewRepresentable {
     @Binding var selection: Set<Track.ID>
     @Binding var sortOrder: [KeyPathComparator<Track>]
     @Binding var customization: TableColumnCustomization<Track>
+    @Binding var columnLayout: ColumnLayout
     let rowSize: TableRowSize
     let currentTrack: Track?
     let isPlaying: Bool
@@ -21,6 +22,16 @@ struct NativeTrackTable: NSViewRepresentable {
         let title: String
         let width: CGFloat
         let visible: Bool
+
+        var minWidth: CGFloat {
+            switch id {
+            case "title": 200
+            case "trackNumber", "discNumber", "year", "duration": 40
+            default: min(width, 100)
+            }
+        }
+
+        var maxWidth: CGFloat { id == "duration" ? 100 : width * 2 }
 
         var displayName: String {
             TrackSortField(rawValue: id)?.displayName ?? title
@@ -45,7 +56,14 @@ struct NativeTrackTable: NSViewRepresentable {
         Column(id: "duration", title: String(appLocalized: "Duration"), width: 65, visible: true)
     ] }
 
+    struct ColumnLayout: Codable, Equatable {
+        var widths: [String: CGFloat] = [:]
+        var order: [String] = []
+    }
+
     static let columnCustomizationKey = "trackTableColumnCustomizationData"
+    // AppKit's old autosave record includes widths changed by automatic layout.
+    static let columnLayoutKey = "trackTableColumnLayoutData"
 
     static func columnCustomization(from data: Data) -> TableColumnCustomization<Track> {
         (try? JSONDecoder().decode(TableColumnCustomization<Track>.self, from: data))
@@ -72,7 +90,7 @@ struct NativeTrackTable: NSViewRepresentable {
         table.allowsEmptySelection = true
         table.allowsColumnReordering = true
         table.allowsColumnResizing = true
-        table.columnAutoresizingStyle = .reverseSequentialColumnAutoresizingStyle
+        table.columnAutoresizingStyle = .noColumnAutoresizing
         table.style = .inset
         table.backgroundColor = .clear
         table.rowHeight = rowSize.rowHeight
@@ -82,20 +100,14 @@ struct NativeTrackTable: NSViewRepresentable {
         for definition in Self.columns {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(definition.id))
             column.title = definition.title
+            column.minWidth = definition.minWidth
+            column.maxWidth = definition.maxWidth
             column.width = definition.width
-            column.minWidth = definition.id == "title" ? 200 : 40
-            // Keep short values compact while longer text columns fill the table.
-            if ["title", "artist", "album", "genre", "composer", "filename", "dateAdded"].contains(definition.id) {
-                column.resizingMask = [.userResizingMask, .autoresizingMask]
-            } else {
-                column.resizingMask = .userResizingMask
-            }
-            if definition.id == "duration" { column.maxWidth = 100 }
+            column.resizingMask = .userResizingMask
+            column.isHidden = !definition.isVisible(in: customization)
             column.sortDescriptorPrototype = NSSortDescriptor(key: definition.id, ascending: true)
             table.addTableColumn(column)
         }
-        table.autosaveName = "NativeTrackTableColumns"
-        table.autosaveTableColumns = true
         table.buildMenu = { [weak coordinator = context.coordinator] row in coordinator?.menu(for: row) }
         table.activateSelection = { [weak coordinator = context.coordinator] in coordinator?.activateSelection() }
         table.viewportChanged = { [weak coordinator = context.coordinator] in coordinator?.schedulePrefetch() }
@@ -139,6 +151,7 @@ struct NativeTrackTable: NSViewRepresentable {
         weak var table: MenuTrackTable?
         private var initialized = false
         private var applying = false
+        private var appliedColumnLayout: ColumnLayout?
         private var actions: [() -> Void] = []
         private var prefetchTasks: [ArtworkRequest: Task<Void, Never>] = [:]
         private var prefetchUpdate: Task<Void, Never>?
@@ -163,13 +176,19 @@ struct NativeTrackTable: NSViewRepresentable {
             parent = next
             applying = true
             defer { applying = false; initialized = true }
-            for definition in NativeTrackTable.columns {
+            let definitions = NativeTrackTable.columns
+            let layout = next.columnLayout
+            if layout != appliedColumnLayout {
+                applyColumnLayout(layout, definitions: definitions, to: table)
+            }
+            for definition in definitions {
                 guard let column = table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier(definition.id)) else { continue }
                 if let field = TrackSortField(rawValue: definition.id) {
                     column.sortDescriptorPrototype = parent.sortContext.allows(field)
                         ? NSSortDescriptor(key: definition.id, ascending: true) : nil
                 }
-                column.isHidden = !definition.isVisible(in: parent.customization)
+                let hidden = !definition.isVisible(in: parent.customization)
+                if column.isHidden != hidden { column.isHidden = hidden }
             }
             for item in table.headerView?.menu?.items ?? [] {
                 if let id = item.representedObject as? String, let column = table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier(id)) {
@@ -187,6 +206,21 @@ struct NativeTrackTable: NSViewRepresentable {
             if changedSelection { table.selectRowIndexes(indices, byExtendingSelection: false) }
             if changedTracks || changedAppearance || changedSelection { refreshVisibleCells() }
             schedulePrefetch()
+        }
+
+        private func applyColumnLayout(_ layout: ColumnLayout, definitions: [Column], to table: NSTableView) {
+            // AppKit clamps restored widths to the column's bounds.
+            for definition in definitions {
+                table.tableColumn(withIdentifier: .init(definition.id))?.width = layout.widths[definition.id] ?? definition.width
+            }
+            var destination = 0
+            for id in layout.order + definitions.map(\.id) {
+                let index = table.column(withIdentifier: .init(id))
+                guard index >= destination else { continue }
+                if index != destination { table.moveColumn(index, toColumn: destination) }
+                destination += 1
+            }
+            appliedColumnLayout = layout
         }
 
         @objc func viewportChanged(_ notification: Notification) { schedulePrefetch() }
@@ -325,6 +359,21 @@ struct NativeTrackTable: NSViewRepresentable {
             guard !applying, let table else { return }
             parent.selection = Set(table.selectedRowIndexes.compactMap { parent.tracks.indices.contains($0) ? parent.tracks[$0].id : nil })
             refreshVisibleCells()
+        }
+
+        func tableViewColumnDidResize(_ notification: Notification) {
+            guard initialized, !applying,
+                  let column = notification.userInfo?["NSTableColumn"] as? NSTableColumn else { return }
+            var layout = parent.columnLayout
+            layout.widths[column.identifier.rawValue] = column.width
+            parent.columnLayout = layout
+        }
+
+        func tableViewColumnDidMove(_ notification: Notification) {
+            guard initialized, !applying, let table else { return }
+            var layout = parent.columnLayout
+            layout.order = table.tableColumns.map(\.identifier.rawValue)
+            parent.columnLayout = layout
         }
 
         func tableView(_ tableView: NSTableView, sortDescriptorsDidChange oldDescriptors: [NSSortDescriptor]) {

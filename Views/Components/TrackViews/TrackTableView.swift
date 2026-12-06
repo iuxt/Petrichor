@@ -34,12 +34,28 @@ struct TrackTableView: View {
     @State private var isCustomSort: Bool = false
     @AppStorage(NativeTrackTable.columnCustomizationKey)
     private var columnCustomizationData = Data()
+    @AppStorage(NativeTrackTable.columnLayoutKey)
+    private var columnLayoutData = Data()
 
     // Read the shared preference directly so toolbar and header menus, all track
     // lists, and newly opened windows always use the same column selection.
     private var columnCustomization: TableColumnCustomization<Track> {
         get { NativeTrackTable.columnCustomization(from: columnCustomizationData) }
         nonmutating set { saveColumnCustomization(newValue) }
+    }
+
+    private var columnLayout: NativeTrackTable.ColumnLayout {
+        get {
+            (try? JSONDecoder().decode(NativeTrackTable.ColumnLayout.self, from: columnLayoutData))
+                ?? NativeTrackTable.ColumnLayout()
+        }
+        nonmutating set {
+            do {
+                columnLayoutData = try JSONEncoder().encode(newValue)
+            } catch {
+                Logger.warning("Failed to encode track table column layout: \(error)")
+            }
+        }
     }
 
     private func isCurrentTrack(_ track: Track) -> Bool {
@@ -149,6 +165,9 @@ struct TrackTableView: View {
             customization: Binding(
                 get: { columnCustomization },
                 set: { columnCustomization = $0 }
+            ), columnLayout: Binding(
+                get: { columnLayout },
+                set: { columnLayout = $0 }
             ), rowSize: tableRowSize,
             currentTrack: playbackManager.currentTrack, isPlaying: playbackManager.isPlaying,
             artworkRevision: artworkRevision,

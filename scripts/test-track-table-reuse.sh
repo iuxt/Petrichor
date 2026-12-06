@@ -148,9 +148,10 @@ struct ScrollTest: View {
     @State var selection = Set<Int>()
     @State var sort = [KeyPathComparator(\Track.title)]
     @State var customization = TableColumnCustomization<Track>()
+    @State var columnLayout = NativeTrackTable.ColumnLayout()
     var body: some View {
         NativeTrackTable(tracks: tracks, selection: $selection, sortOrder: $sort,
-            customization: $customization, rowSize: .expanded, currentTrack: nil,
+            customization: $customization, columnLayout: $columnLayout, rowSize: .expanded, currentTrack: nil,
             isPlaying: false, artworkRevision: 0, onPlay: { _ in ActionProbe.activations += 1 }, onDoubleClick: { _ in ActionProbe.activations += 1 },
             menuItems: { _ in [.button(title: "Play", action: {}), .button(title: "Track Info", action: {})] })
     }
@@ -292,7 +293,7 @@ struct ColumnPreferencesTest: View {
             let previous = coordinator.parent
             coordinator.update(NativeTrackTable(
                 tracks: editedTracks, selection: .constant(previous.selection), sortOrder: .constant(previous.sortOrder),
-                customization: .constant(previous.customization), rowSize: previous.rowSize,
+                customization: .constant(previous.customization), columnLayout: .constant(previous.columnLayout), rowSize: previous.rowSize,
                 currentTrack: previous.currentTrack, isPlaying: previous.isPlaying, artworkRevision: previous.artworkRevision,
                 onPlay: previous.onPlay, onDoubleClick: previous.onDoubleClick, menuItems: previous.menuItems))
             table.layoutSubtreeIfNeeded()
@@ -310,32 +311,67 @@ struct ColumnPreferencesTest: View {
             try? await Task.sleep(nanoseconds: 200_000_000)
             let preferencesTable = findTable(window.contentView!)!
             let preferencesCoordinator = preferencesTable.delegate as! NativeTrackTable.Coordinator
-            precondition(preferencesTable.tableColumn(withIdentifier: .init("filename"))!.isHidden)
+            let definitions = NativeTrackTable.columns
+            let preferencesTitle = preferencesTable.tableColumn(withIdentifier: .init("title"))!
+            let preferencesArtist = preferencesTable.tableColumn(withIdentifier: .init("artist"))!
+            let filenameColumn = preferencesTable.tableColumn(withIdentifier: .init("filename"))!
+            precondition(filenameColumn.isHidden)
+            precondition(preferencesTitle.width == definitions.first { $0.id == "title" }!.width,
+                         "initially hidden columns must not increase the title width")
+            let originalSize = window.contentRect(forFrameRect: window.frame).size
+            window.setContentSize(NSSize(width: 480, height: originalSize.height))
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            let durationIndex = preferencesTable.column(withIdentifier: .init("duration"))
+            let scroll = preferencesTable.enclosingScrollView!
+            precondition(scroll.documentVisibleRect.maxX < preferencesTable.rect(ofColumn: durationIndex).maxX)
+            preferencesTable.scrollColumnToVisible(durationIndex)
+            precondition(scroll.documentVisibleRect.maxX >= preferencesTable.rect(ofColumn: durationIndex).maxX,
+                         "narrow lists must be able to scroll to the last column")
+            window.setContentSize(originalSize)
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            precondition(preferencesTitle.width == definitions.first { $0.id == "title" }!.width,
+                         "resizing the viewport must not change column widths")
+
+            let artistIndex = preferencesTable.column(withIdentifier: .init("artist"))
+            let titleIndex = preferencesTable.column(withIdentifier: .init("title"))
+            preferencesTable.moveColumn(artistIndex, toColumn: titleIndex)
+            preferencesArtist.width = 240
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            let savedLayout = try! JSONDecoder().decode(NativeTrackTable.ColumnLayout.self,
+                from: defaults.data(forKey: NativeTrackTable.columnLayoutKey)!)
+            precondition(savedLayout.widths["artist"] == 240 && savedLayout.order[titleIndex] == "artist",
+                         "manual width and order changes must be saved")
             var columns = NativeTrackTable.columnCustomization(from: Data())
             NativeTrackTable.setColumnVisibility("filename", visible: true, in: &columns)
             NativeTrackTable.setColumnVisibility("artist", visible: false, in: &columns)
             defaults.set(try! JSONEncoder().encode(columns), forKey: NativeTrackTable.columnCustomizationKey)
             try? await Task.sleep(nanoseconds: 200_000_000)
-            precondition(!preferencesTable.tableColumn(withIdentifier: .init("filename"))!.isHidden,
+            precondition(!filenameColumn.isHidden,
                          "shared preferences must update an already mounted table")
-            precondition(preferencesTable.tableColumn(withIdentifier: .init("artist"))!.isHidden)
+            precondition(preferencesArtist.isHidden)
+            precondition(preferencesTitle.width == definitions.first { $0.id == "title" }!.width && preferencesArtist.width == 240,
+                         "changing visible columns must preserve default and manual widths")
             let filenameItem = preferencesTable.headerView!.menu!.items.first { ($0.representedObject as? String) == "filename" }!
             preferencesCoordinator.toggleColumn(filenameItem)
             try? await Task.sleep(nanoseconds: 200_000_000)
             let saved = NativeTrackTable.columnCustomization(from: defaults.data(forKey: NativeTrackTable.columnCustomizationKey)!)
             precondition(!NativeTrackTable.columns.first { $0.id == "filename" }!.isVisible(in: saved),
                          "header changes must persist to the same preference used by the toolbar")
-            // Reopening the table restores the selection.
+            // Reopening the table restores visibility, widths, and order.
             window.contentView = NSHostingView(rootView: ColumnPreferencesTest(tracks: Array(tracks.prefix(2)))
                 .defaultAppStorage(defaults))
             try? await Task.sleep(nanoseconds: 200_000_000)
             let reopenedTable = findTable(window.contentView!)!
             precondition(reopenedTable.tableColumn(withIdentifier: .init("artist"))!.isHidden)
+            precondition(reopenedTable.tableColumn(withIdentifier: .init("artist"))!.width == 240)
+            precondition(reopenedTable.column(withIdentifier: .init("artist")) == titleIndex)
             defaults.set(Data(), forKey: NativeTrackTable.columnCustomizationKey)
+            defaults.set(Data(), forKey: NativeTrackTable.columnLayoutKey)
             try? await Task.sleep(nanoseconds: 200_000_000)
-            for definition in NativeTrackTable.columns {
-                precondition(reopenedTable.tableColumn(withIdentifier: .init(definition.id))!.isHidden == !definition.visible,
-                             "restoring defaults must update every column immediately")
+            for (definition, column) in zip(definitions, reopenedTable.tableColumns) {
+                precondition(column.identifier.rawValue == definition.id && column.width == definition.width
+                             && column.isHidden == !definition.visible,
+                             "restoring defaults must reset width, visibility and order immediately")
             }
             // Prevent an empty table through either column menu.
             var lastColumn = NativeTrackTable.columnCustomization(from: Data())
@@ -346,7 +382,7 @@ struct ColumnPreferencesTest: View {
             precondition(NativeTrackTable.columns.filter { $0.isVisible(in: lastColumn) }.map(\.id) == ["title"])
             let invalid = NativeTrackTable.columnCustomization(from: Data("invalid".utf8))
             precondition(NativeTrackTable.columns.allSatisfy { $0.isVisible(in: invalid) == $0.visible })
-            print("Column preferences: live updates, header persistence, reopening, defaults and last-column protection passed")
+            print("Column preferences: stable widths, horizontal scrolling, header persistence, reopening, defaults and last-column protection passed")
             NSApp.terminate(nil)
         }
     }
