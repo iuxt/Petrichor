@@ -1,5 +1,9 @@
 import SwiftUI
 
+extension FocusedValues {
+    @Entry var dismissSettings: DismissAction?
+}
+
 struct SettingsView: View {
     @EnvironmentObject var libraryManager: LibraryManager
     @EnvironmentObject private var localizationSettings: LocalizationSettings
@@ -79,6 +83,7 @@ struct SettingsView: View {
         .environment(\.locale, localizationSettings.locale)
         .id(localizationSettings.appLanguage.id)
         .frame(width: 650, height: 670)
+        .focusedSceneValue(\.dismissSettings, dismiss)
         .onReceive(NotificationCenter.default.publisher(for: NSNotification.Name("SettingsSelectTab"))) { notification in
             if let tab = notification.object as? SettingsTab {
                 selectedTab = tab

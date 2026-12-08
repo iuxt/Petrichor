@@ -31,6 +31,8 @@ struct PetrichorApp: App {
     @State private var menuUpdateTrigger = UUID()
     @Environment(\.openWindow)
     private var openWindow
+    @FocusedValue(\.dismissSettings)
+    private var dismissSettings
 
     var body: some Scene {
         WindowGroup {
@@ -217,6 +219,11 @@ extension PetrichorApp {
     }
     
     private func closeWindow() {
+        if let dismissSettings {
+            dismissSettings()
+            return
+        }
+
         guard let window = NSApp.keyWindow else { return }
         
         let isMainWindow = window.identifier?.rawValue == WindowIdentifier.mainWindow
