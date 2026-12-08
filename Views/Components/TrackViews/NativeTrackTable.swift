@@ -43,11 +43,11 @@ struct NativeTrackTable: NSViewRepresentable {
         }
     }
     static var columns: [Column] { [
-        Column(id: "trackNumber", title: "#", width: 45, visible: false),
-        Column(id: "discNumber", title: String(appLocalized: "Disc"), width: 45, visible: false),
         Column(id: "title", title: String(appLocalized: "Title"), width: 260, visible: true),
         Column(id: "artist", title: String(appLocalized: "Artist"), width: 150, visible: true),
         Column(id: "album", title: String(appLocalized: "Album"), width: 150, visible: true),
+        Column(id: "discNumber", title: String(appLocalized: "Disc"), width: 45, visible: false),
+        Column(id: "trackNumber", title: "#", width: 45, visible: false),
         Column(id: "genre", title: String(appLocalized: "Genre"), width: 100, visible: false),
         Column(id: "year", title: String(appLocalized: "Year"), width: 60, visible: true),
         Column(id: "composer", title: String(appLocalized: "Composer"), width: 150, visible: false),
