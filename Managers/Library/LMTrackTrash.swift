@@ -24,7 +24,6 @@ extension LibraryManager {
             updateSearchResults()
             refreshLibraryCategories()
             refreshEntities()
-            NotificationCenter.default.post(name: .libraryDataDidChange, object: nil)
         }
     }
 }

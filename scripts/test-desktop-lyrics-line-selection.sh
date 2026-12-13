@@ -307,6 +307,10 @@ struct DesktopLyricsProviderIntegrationTests {
         assertCurrent(provider, equals: first, message: "A global sample/seek must immediately reselect")
         assertClose(provider.rendererSampleTime, 0.08,
                     "A global sample/seek must immediately replace the renderer sample")
+        let publicationCount = publishedPairs.count
+        provider.playbackTimeChanged(0.09)
+        precondition(publishedPairs.count == publicationCount, "Same-line samples must not republish lyrics")
+        assertClose(provider.rendererSampleTime, 0.09, "Same-line samples must still advance the karaoke anchor")
 
         playbackManager.isPlaying = false
         provider.playbackStateChanged(isPlaying: false)

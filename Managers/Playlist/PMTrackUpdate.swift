@@ -82,18 +82,50 @@ extension PlaylistManager {
 
     /// Replace every in-memory copy of a track after its file metadata is reindexed.
     func applyMetadataEditResult(_ track: Track) {
-        for index in currentQueue.indices where currentQueue[index].trackId == track.trackId {
-            currentQueue[index] = track.withRowID(currentQueue[index].id)
+        applyMetadataEditResults([track])
+    }
+
+    /// A relocated folder can affect the entire queue. Scan each collection once
+    /// and publish it once, keeping the row ID of each playlist occurrence.
+    func applyMetadataEditResults(_ tracks: [Track]) {
+        guard !tracks.isEmpty else { return }
+        var replacements: [Int64?: Int] = [:]
+        replacements.reserveCapacity(tracks.count)
+        for index in tracks.indices {
+            replacements[tracks[index].trackId] = index
         }
 
-        for playlistIndex in playlists.indices {
-            for trackIndex in playlists[playlistIndex].tracks.indices
-            where playlists[playlistIndex].tracks[trackIndex].trackId == track.trackId {
-                playlists[playlistIndex].tracks[trackIndex] = track.withRowID(playlists[playlistIndex].tracks[trackIndex].id)
+        var queue = currentQueue
+        var queueChanged = false
+        for index in queue.indices {
+            guard let replacement = replacements[queue[index].trackId] else { continue }
+            let updated = tracks[replacement].withRowID(queue[index].id)
+            if updated != queue[index] {
+                queue[index] = updated
+                queueChanged = true
             }
         }
+        if queueChanged { currentQueue = queue }
 
-        audioPlayer?.applyMetadataEditResult(track)
+        var playlists = self.playlists
+        var playlistsChanged = false
+        for playlistIndex in playlists.indices {
+            for trackIndex in playlists[playlistIndex].tracks.indices {
+                let id = playlists[playlistIndex].tracks[trackIndex].trackId
+                guard let replacement = replacements[id] else { continue }
+                let row = playlists[playlistIndex].tracks[trackIndex]
+                let updated = tracks[replacement].withRowID(row.id)
+                if updated != row {
+                    playlists[playlistIndex].tracks[trackIndex] = updated
+                    playlistsChanged = true
+                }
+            }
+        }
+        if playlistsChanged { self.playlists = playlists }
+
+        for track in tracks {
+            audioPlayer?.applyMetadataEditResult(track)
+        }
     }
 
     /// Reevaluate smart-playlist membership once after a metadata-edit batch.

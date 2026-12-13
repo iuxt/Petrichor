@@ -96,6 +96,18 @@ assertClose(
     "The scheduler must retain a second boundary inside one 0.5-second sample interval"
 )
 
+MainActor.assumeIsolated {
+    let scheduler = KaraokeLineBoundaryScheduler()
+    scheduler.setLines(shortBoundaryLines)
+    for from in [0, 20.10, 20.12, 20.24, 20.31, 20.39, 21] {
+        for to in [0, 20.10, 20.12, 20.24, 20.31, 20.39, 21] {
+            let crossed = [20.10, 20.24, 20.39].contains { min(from, to) < $0 && $0 <= max(from, to) }
+            precondition(scheduler.crossesBoundary(from: from, to: to) == crossed)
+        }
+    }
+    scheduler.setLines([])
+    precondition(!scheduler.crossesBoundary(from: 21, to: 0))
+}
 print("Karaoke timing checks passed")
 SWIFT
 

@@ -74,6 +74,51 @@ class Albums {
  }
 }
 ''')
+manager = 'Managers/Library/LibraryManager.swift'
+load = block(library, '    func loadMusicLibrary()')
+assert load.count('refreshEntities()') == 1 and 'updateTotalCounts(' not in load
+assert 'updateTotalCounts(' not in block(manager, '    func scheduleLibraryReload(')
+(out / 'Categories.swift').write_text('''import Foundation
+import Combine
+enum LibraryFilterType: CaseIterable { case albums }
+typealias LibraryFilterItem = Int
+enum Logger { static func info(_ message: String) {} }
+final class Library: ObservableObject {
+ var cachedLibraryCategories: [LibraryFilterType: [LibraryFilterItem]] = [:]
+ var libraryCategoriesLoaded = false
+ var categoryLoadTask: Task<Void, Never>?
+ private let lock = NSLock()
+ private var reads = 0
+ let releaseFirst = DispatchSemaphore(value: 0)
+ var count: Int { lock.withLock { reads } }
+ func getLibraryFilterItemsFromDatabase(for category: LibraryFilterType) -> [Int] {
+  precondition(!Thread.isMainThread)
+  let index = lock.withLock { reads += 1; return reads }
+  if index == 1 { precondition(releaseFirst.wait(timeout: .now() + 5) == .success) }
+  return [index]
+ }
+''' + block(manager, '    func loadLibraryCategories()') + '\n'
++ block(manager, '    func refreshLibraryCategories()') + '''
+}
+@main struct Main {
+ @MainActor static func main() async {
+  let library = Library()
+  library.refreshLibraryCategories()
+  let first = library.categoryLoadTask!
+  library.loadLibraryCategories()
+  precondition(library.categoryLoadTask == first, "Reload must reuse in-flight category queries")
+  while library.count == 0 { await Task.yield() }
+  library.refreshLibraryCategories()
+  await library.categoryLoadTask?.value
+  library.releaseFirst.signal()
+  await first.value
+  library.loadLibraryCategories()
+  precondition(library.count == 2 && library.categoryLoadTask == nil)
+  precondition(library.cachedLibraryCategories[.albums] == [2], "Stale categories replaced newer data")
+  print("Category loads are shared and stale completions are discarded")
+ }
+}
+''')
 smart = 'Managers/Playlist/PMSmartPlaylists.swift'
 (out / 'Smart.swift').write_text('''import Foundation
 struct Track { let title: String }
@@ -310,7 +355,7 @@ assert trash.index('prepareCurrentTrackForTrashMove') < trash.index('moveTrackFi
 restore = block('Managers/PlaybackManager.swift', '    func restoreCurrentTrackAfterFailedTrashMove(')
 assert restore.index('snapshot.suspensionGeneration == playbackRequestGeneration') < restore.index('currentTrack = snapshot.track')
 PY
-for name in Albums Smart Artwork Offline Trash; do
+for name in Albums Categories Smart Artwork Offline Trash; do
     swiftc -parse-as-library "$test_dir/$name.swift" -o "$test_dir/$name"
     "$test_dir/$name"
 done

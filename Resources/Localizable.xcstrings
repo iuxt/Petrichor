@@ -699,6 +699,16 @@
         }
       }
     },
+    "Accent color": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "强调色"
+          }
+        }
+      }
+    },
     "AMLL lyrics are saved as TTML; QQ Music and NetEase Cloud Music lyrics are saved as LRC. Files are saved beside the song without automatically replacing existing lyrics. The translation option applies to LRC; TTML is saved as provided.": {
       "extractionState": "manual",
       "localizations": {
@@ -1453,6 +1463,16 @@
         }
       }
     },
+    "Automatic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动"
+          }
+        }
+      }
+    },
     "Automatic lyrics download failed. You can retry with Search Lyrics Online.": {
       "extractionState": "manual",
       "localizations": {
@@ -1529,6 +1549,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "按所选间隔自动扫描资料库中的新音乐"
+          }
+        }
+      }
+    },
+    "Background opacity": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景不透明度"
           }
         }
       }
@@ -2338,6 +2368,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先创建一些播放列表"
+          }
+        }
+      }
+    },
+    "Current line color": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前行颜色"
           }
         }
       }
@@ -4018,6 +4058,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏重复歌曲"
+          }
+        }
+      }
+    },
+    "Highlight current line background": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高亮当前行背景"
           }
         }
       }
@@ -7527,6 +7577,16 @@
         }
       }
     },
+    "Return to current lyric": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回到当前歌词"
+          }
+        }
+      }
+    },
     "Returns the track currently playing in Petrichor.": {
       "localizations": {
         "zh-Hans": {
@@ -10306,6 +10366,16 @@
         }
       }
     },
+    "White": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "白色"
+          }
+        }
+      }
+    },
     "Wider, more spacious stereo sound.": {
       "comment": "Media engine info bullet.",
       "localizations": {
@@ -10373,6 +10443,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wow"
+          }
+        }
+      }
+    },
+    "Yellow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黄色"
           }
         }
       }

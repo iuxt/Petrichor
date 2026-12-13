@@ -159,7 +159,7 @@ struct ScrollTest: View {
 
 struct ColumnPreferencesTest: View {
     let tracks: [Track]
-    @State var sort = [KeyPathComparator(\Track.title)]
+    @State var sort = [KeyPathComparator(\Track.title, order: .reverse)]
     @State var rowSize: TableRowSize = .compact
     var body: some View {
         VStack {
@@ -275,6 +275,15 @@ struct ColumnPreferencesTest: View {
             albumTable.sortContext = .library
             coordinator.update(albumTable)
             precondition(trackColumn.sortDescriptorPrototype == nil && discColumn.sortDescriptorPrototype == nil)
+            let reordered = NativeTrackTable(
+                tracks: tracks.reversed(), selection: .constant([3997]), sortOrder: .constant(albumTable.sortOrder),
+                customization: .constant(albumTable.customization), columnLayout: .constant(albumTable.columnLayout),
+                rowSize: .compact, currentTrack: nil, isPlaying: false, artworkRevision: 0,
+                onPlay: { _ in }, onDoubleClick: { _ in }, menuItems: { _ in [] })
+            coordinator.update(reordered)
+            precondition(table.selectedRowIndexes == IndexSet(integer: 2), "Selection must follow row IDs across sorts")
+            coordinator.update(albumTable)
+            precondition(table.selectedRowIndexes == IndexSet(integer: 3997))
             let sorted = delays.sorted()
             print("UI scrolling: samples=\(sorted.count), p95 main-loop interval=\(sorted[sorted.count * 95 / 100] * 1000)ms, max=\(sorted.last! * 1000)ms")
             let point = table.convert(NSPoint(x: 100, y: table.rect(ofRow: 3999).midY), to: nil)
@@ -306,11 +315,13 @@ struct ColumnPreferencesTest: View {
             let suite = "Petrichor-column-test-\(UUID().uuidString)"
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
-            window.contentView = NSHostingView(rootView: ColumnPreferencesTest(tracks: Array(tracks.prefix(2)))
+            window.contentView = NSHostingView(rootView: ColumnPreferencesTest(tracks: tracks.prefix(2).reversed())
                 .defaultAppStorage(defaults))
             try? await Task.sleep(nanoseconds: 200_000_000)
             let preferencesTable = findTable(window.contentView!)!
             let preferencesCoordinator = preferencesTable.delegate as! NativeTrackTable.Coordinator
+            precondition(preferencesCoordinator.parent.tracks.map(\.id) == [0, 1],
+                         "Opening a table must apply the restored sort order")
             let definitions = NativeTrackTable.columns
             let preferencesTitle = preferencesTable.tableColumn(withIdentifier: .init("title"))!
             let preferencesArtist = preferencesTable.tableColumn(withIdentifier: .init("artist"))!

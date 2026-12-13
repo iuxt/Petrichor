@@ -72,7 +72,11 @@ final class DesktopLyricsLineProvider: ObservableObject {
             if case .lyrics = state { updateAnchor(at: time) }
             return
         }
-        updateTimedDisplay(at: time)
+        if boundaryScheduler.crossesBoundary(from: rendererSampleTime, to: time) {
+            updateTimedDisplay(at: time)
+        } else {
+            updateAnchor(at: time)
+        }
         resetLineBoundarySchedule(at: time)
     }
 
@@ -87,9 +91,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
             return
         }
         let transitionTime = boundaryScheduler.transition(
-            isPlaying: isPlaying,
-            lines: lyricLines,
-            isTimed: true
+            isPlaying: isPlaying
         ) { [weak self] boundaryTime in
             self?.updateTimedDisplay(at: boundaryTime)
         }
@@ -158,6 +160,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
     }
 
     private func publishLoadedLines(for time: TimeInterval) {
+        boundaryScheduler.setLines(hasTimedLyrics ? lyricLines : [])
         if hasTimedLyrics {
             updateTimedDisplay(at: time)
         } else if let lines = DesktopLyricsLineSelection.plainDisplayLines(lines: lyricLines) {
@@ -199,9 +202,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
         }
         boundaryScheduler.reset(
             sampleTime: sampleTime,
-            isPlaying: playbackManager.isPlaying,
-            lines: lyricLines,
-            isTimed: true
+            isPlaying: playbackManager.isPlaying
         ) { [weak self] boundaryTime in
             self?.updateTimedDisplay(at: boundaryTime)
         }

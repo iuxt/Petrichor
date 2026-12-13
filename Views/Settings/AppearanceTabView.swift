@@ -35,6 +35,12 @@ struct AppearanceTabView: View {
     @AppStorage("desktopLyricsClickThrough")
     private var desktopLyricsClickThrough = false
 
+    @AppStorage("desktopLyricsBackgroundOpacity")
+    private var desktopLyricsBackgroundOpacity = 1.0
+
+    @AppStorage("desktopLyricsColor")
+    private var desktopLyricsColor = DesktopLyricsColor.automatic
+
     @AppStorage("desktopLyricsFontName")
     private var desktopLyricsFontName = LyricsFontSettings.systemFontName
 
@@ -49,6 +55,9 @@ struct AppearanceTabView: View {
 
     @AppStorage("sidePanelLyricsFontName")
     private var sidePanelLyricsFontName = LyricsFontSettings.systemFontName
+
+    @AppStorage("sidePanelLyricsHighlight")
+    private var sidePanelLyricsHighlight = true
 
     @AppStorage("sidePanelLyricsFontSize")
     private var sidePanelLyricsFontSize = LyricsFontSettings.sidePanelFontSize
@@ -128,6 +137,25 @@ struct AppearanceTabView: View {
                 LyricsFontPicker(fontName: $desktopLyricsFontName)
                     .disabled(!desktopLyricsEnabled)
 
+                Picker("Current line color", selection: $desktopLyricsColor) {
+                    Text("Automatic").tag(DesktopLyricsColor.automatic)
+                    Text("Accent color").tag(DesktopLyricsColor.accent)
+                    Text("White").tag(DesktopLyricsColor.white)
+                    Text("Yellow").tag(DesktopLyricsColor.yellow)
+                }
+                .disabled(!desktopLyricsEnabled)
+
+                HStack {
+                    Slider(value: $desktopLyricsBackgroundOpacity, in: 0...1, step: 0.05) {
+                        Text("Background opacity")
+                    }
+                    Text(desktopLyricsBackgroundOpacity, format: .percent.precision(.fractionLength(0)))
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 48, alignment: .trailing)
+                }
+                .disabled(!desktopLyricsEnabled)
+
                 HStack {
                     Slider(value: $desktopLyricsWindowScale, in: DesktopLyricsWindowManager.scaleRange, step: 0.05) {
                         Text("Window Size")
@@ -154,6 +182,7 @@ struct AppearanceTabView: View {
                     fontSize: $sidePanelLyricsFontSize,
                     fontSizeRange: 10.0...28.0
                 )
+                Toggle("Highlight current line background", isOn: $sidePanelLyricsHighlight)
             }
 
             Section("Lyrics Script") {

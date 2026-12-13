@@ -221,7 +221,6 @@ extension LibraryManager {
                 
                 await MainActor.run {
                     refreshEntities()
-                    updateTotalCounts()
                     
                     if spaceSaved > 0 {
                         let savedMB = Double(spaceSaved) / (1024.0 * 1024.0)

@@ -97,6 +97,7 @@ struct NativeTrackTable: NSViewRepresentable {
         table.intercellSpacing = NSSize(width: 12, height: 0)
         table.target = context.coordinator
         table.doubleAction = #selector(Coordinator.doubleClick)
+        let columnPreferences = customization
         for definition in Self.columns {
             let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier(definition.id))
             column.title = definition.title
@@ -104,7 +105,7 @@ struct NativeTrackTable: NSViewRepresentable {
             column.maxWidth = definition.maxWidth
             column.width = definition.width
             column.resizingMask = .userResizingMask
-            column.isHidden = !definition.isVisible(in: customization)
+            column.isHidden = !definition.isVisible(in: columnPreferences)
             column.sortDescriptorPrototype = NSSortDescriptor(key: definition.id, ascending: true)
             table.addTableColumn(column)
         }
@@ -178,6 +179,7 @@ struct NativeTrackTable: NSViewRepresentable {
             defer { applying = false; initialized = true }
             let definitions = NativeTrackTable.columns
             let layout = next.columnLayout
+            let customization = next.customization
             if layout != appliedColumnLayout {
                 applyColumnLayout(layout, definitions: definitions, to: table)
             }
@@ -187,13 +189,14 @@ struct NativeTrackTable: NSViewRepresentable {
                     column.sortDescriptorPrototype = parent.sortContext.allows(field)
                         ? NSSortDescriptor(key: definition.id, ascending: true) : nil
                 }
-                let hidden = !definition.isVisible(in: parent.customization)
+                let hidden = !definition.isVisible(in: customization)
                 if column.isHidden != hidden { column.isHidden = hidden }
             }
+            let visibleCount = table.tableColumns.filter { !$0.isHidden }.count
             for item in table.headerView?.menu?.items ?? [] {
                 if let id = item.representedObject as? String, let column = table.tableColumn(withIdentifier: NSUserInterfaceItemIdentifier(id)) {
                     item.state = column.isHidden ? .off : .on
-                    item.isEnabled = column.isHidden || table.tableColumns.filter({ !$0.isHidden }).count > 1
+                    item.isEnabled = column.isHidden || visibleCount > 1
                 }
             }
             let field = TrackSortField.detect(from: parent.sortOrder)
@@ -201,11 +204,30 @@ struct NativeTrackTable: NSViewRepresentable {
             if table.sortDescriptors != [descriptor] { table.sortDescriptors = [descriptor] }
             if table.rowHeight != parent.rowSize.rowHeight { table.rowHeight = parent.rowSize.rowHeight }
             if changedTracks { table.reloadData() }
-            let indices = IndexSet(parent.tracks.indices.filter { parent.selection.contains(parent.tracks[$0].id) })
-            let changedSelection = indices != table.selectedRowIndexes
-            if changedSelection { table.selectRowIndexes(indices, byExtendingSelection: false) }
+            let changedSelection = syncSelection(in: table)
             if changedTracks || changedAppearance || changedSelection { refreshVisibleCells() }
             schedulePrefetch()
+        }
+
+        private func syncSelection(in table: NSTableView) -> Bool {
+            let selection = parent.selection
+            let selectedRows = table.selectedRowIndexes
+            let tracks = parent.tracks
+            // Native clicks already updated the binding. Verify just those rows
+            // before scanning for IDs moved by a sort or selected externally.
+            if selectedRows.count == selection.count && selectedRows.allSatisfy({
+                tracks.indices.contains($0) && selection.contains(tracks[$0].id)
+            }) { return false }
+
+            var indices = IndexSet()
+            if !selection.isEmpty {
+                for index in tracks.indices where selection.contains(tracks[index].id) {
+                    indices.insert(index)
+                }
+            }
+            guard indices != selectedRows else { return false }
+            table.selectRowIndexes(indices, byExtendingSelection: false)
+            return true
         }
 
         private func applyColumnLayout(_ layout: ColumnLayout, definitions: [Column], to table: NSTableView) {

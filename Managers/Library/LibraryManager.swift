@@ -69,6 +69,7 @@ class LibraryManager: ObservableObject {
     private let thresholdCheckInterval: TimeInterval = 1.0
     internal var cachedLibraryCategories: [LibraryFilterType: [LibraryFilterItem]] = [:]
     internal var libraryCategoriesLoaded = false
+    private var categoryLoadTask: Task<Void, Never>?
     internal var entitiesLoaded = false
     internal let userDefaults = UserDefaults.standard
     internal let fileManager = FileManager.default
@@ -132,16 +133,11 @@ class LibraryManager: ObservableObject {
 
         Task {
             try? await Task.sleep(nanoseconds: TimeConstants.fiftyMilliseconds)
-            let didRunMigration = await databaseManager.runPendingBackgroundMigrations()
+            guard await databaseManager.runPendingBackgroundMigrations() else { return }
             await MainActor.run {
+                // Invalidate sidebar membership before publishing the refreshed counts.
+                refreshLibraryCategories()
                 refreshEntities()
-                // A migration that ran (e.g. the v12 album-artist backfill) can change
-                // category membership; reload the load-once sidebar caches so it shows
-                // without requiring a relaunch.
-                if didRunMigration {
-                    refreshLibraryCategories()
-                    NotificationCenter.default.post(name: .libraryDataDidChange, object: nil)
-                }
             }
         }
 
@@ -185,6 +181,7 @@ class LibraryManager: ObservableObject {
 
     deinit {
         searchUpdateTask?.cancel()
+        categoryLoadTask?.cancel()
         fileWatcherTimer?.invalidate()
         // Stop accessing all security scoped resources. Each retained URL is
         // released exactly once via the tracking set maintained by
@@ -240,7 +237,6 @@ class LibraryManager: ObservableObject {
             guard let self = self else { return }
             self.refreshLibraryCategories()
             self.loadMusicLibrary()
-            self.updateTotalCounts()
         }
         pendingLibraryReload = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
@@ -276,12 +272,12 @@ class LibraryManager: ObservableObject {
 
     /// Load library categories into cache
     func loadLibraryCategories() {
-        guard !libraryCategoriesLoaded else { return }
+        guard !libraryCategoriesLoaded, categoryLoadTask == nil else { return }
         
         Logger.info("Loading library categories")
         let startTime = Date()
         
-        Task.detached(priority: .userInitiated) { [weak self] in
+        categoryLoadTask = Task.detached(priority: .userInitiated) { [weak self] in
             let categories = LibraryFilterType.allCases
             let results = await withTaskGroup(
                 of: (LibraryFilterType, [LibraryFilterItem]).self,
@@ -289,7 +285,7 @@ class LibraryManager: ObservableObject {
             ) { group in
                 for category in categories {
                     group.addTask { [weak self] in
-                        guard let self else { return (category, []) }
+                        guard !Task.isCancelled, let self else { return (category, []) }
                         
                         let items = self.getLibraryFilterItemsFromDatabase(for: category)
                         return (category, items)
@@ -304,12 +300,12 @@ class LibraryManager: ObservableObject {
             }
             
             await MainActor.run { [weak self] in
-                guard let self else { return }
+                // An invalidation can start a newer load while a query is running.
+                guard !Task.isCancelled, let self else { return }
 
-                for (category, items) in results {
-                    self.cachedLibraryCategories[category] = items
-                }
+                self.cachedLibraryCategories = results
                 self.libraryCategoriesLoaded = true
+                self.categoryLoadTask = nil
                 
                 let elapsed = Date().timeIntervalSince(startTime)
                 let itemCounts = self.cachedLibraryCategories.values.map { $0.count }
@@ -324,7 +320,8 @@ class LibraryManager: ObservableObject {
     func refreshLibraryCategories() {
         Logger.info("Refreshing library categories cache")
         
-        // Clear existing cache
+        categoryLoadTask?.cancel()
+        categoryLoadTask = nil
         cachedLibraryCategories.removeAll()
         libraryCategoriesLoaded = false
         

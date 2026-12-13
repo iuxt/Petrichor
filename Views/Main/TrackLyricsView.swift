@@ -76,14 +76,16 @@ struct TrackLyricsView: View {
     }
 }
 
-private extension LyricLine {
-    func shiftingTiming(by offset: TimeInterval) -> LyricLine {
+private extension Array where Element == LyricLine {
+    func shiftingTiming(by offset: TimeInterval) -> [LyricLine] {
         guard offset != 0 else { return self }
-        var shifted = LyricLine(text: text, startTime: startTime + offset,
-                                endTime: endTime.map { $0 + offset },
-                                timingSegments: timingSegments, duetSide: duetSide)
-        shifted.id = id
-        return shifted
+        return map { line in
+            var shifted = LyricLine(text: line.text, startTime: line.startTime + offset,
+                                    endTime: line.endTime.map { $0 + offset },
+                                    timingSegments: line.timingSegments, duetSide: line.duetSide)
+            shifted.id = line.id
+            return shifted
+        }
     }
 }
 
@@ -161,7 +163,7 @@ private struct LyricsTimingAdjustmentSheet: View {
             .disabled(playbackManager.currentTrack?.id != request.trackID)
 
             TrackLyricsDisplay(
-                lyricLines: lyricLines.map { $0.shiftingTiming(by: previewOffset) },
+                lyricLines: lyricLines.shiftingTiming(by: previewOffset),
                 lyricsTrackID: request.trackID,
                 hasTimedLyrics: true,
                 isKaraokeLyrics: isKaraokeLyrics,
@@ -293,7 +295,7 @@ struct TrackLyricsContent: View {
                 emptyLyricsView
             } else {
                 TrackLyricsDisplay(
-                    lyricLines: lyricLines.map { $0.shiftingTiming(by: timingPreviewOffset) },
+                    lyricLines: lyricLines.shiftingTiming(by: timingPreviewOffset),
                     lyricsTrackID: lyricsTrackID,
                     hasTimedLyrics: hasTimedLyrics,
                     isKaraokeLyrics: isKaraokeLyrics,
@@ -588,7 +590,10 @@ private struct TrackLyricsDisplay: View {
     @EnvironmentObject private var playbackManager: PlaybackManager
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("sidePanelLyricsHighlight") private var sidePanelLyricsHighlight = true
     @State private var currentLineIndex = -1
+    @State private var scrollIndex = -1
+    @State private var isBrowsing = false
     @State private var sampledPlaybackTime: TimeInterval = 0
     @State private var lastScrolledTrackID: UUID?
     @State private var immersiveScrollDisplacement: CGFloat = 0
@@ -601,14 +606,27 @@ private struct TrackLyricsDisplay: View {
         }
         .onAppear { refreshPlaybackSample() }
         .onChange(of: lyricLines) { _, _ in refreshPlaybackSample() }
-        .onChange(of: lyricsTrackID) { _, _ in refreshPlaybackSample() }
-        .onDisappear { boundaryScheduler.cancel() }
+        .onChange(of: lyricsTrackID) { _, _ in
+            isBrowsing = false
+            refreshPlaybackSample()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: Notification.Name("PlayerDidSeek"))) { _ in
+            isBrowsing = false
+        }
+        .onDisappear {
+            isBrowsing = false
+            boundaryScheduler.cancel()
+        }
         .onChange(of: playbackManager.isPlaying) { _, isPlaying in
             transitionLineBoundarySchedule(isPlaying: isPlaying)
         }
         .onReceive(playbackManager.playbackProgressState.$currentTime) { newTime in
-            sampledPlaybackTime = newTime
-            updateCurrentLine(for: newTime)
+            guard hasTimedLyrics else { return }
+            let crossed = boundaryScheduler.crossesBoundary(from: sampledPlaybackTime, to: newTime)
+            if crossed || isKaraokeLyrics {
+                sampledPlaybackTime = newTime
+            }
+            if crossed { updateCurrentLine(for: newTime) }
             resetLineBoundarySchedule(at: newTime)
         }
     }
@@ -617,10 +635,17 @@ private struct TrackLyricsDisplay: View {
         let horizontalPadding: CGFloat = usesImmersiveStyle ? 8 : (usesSidePanelStyle ? 16 : 20)
         let contentWidth = max(1, viewportSize.width - horizontalPadding * 2)
 
+        let timing = LyricsScrollTiming(lines: lyricLines, index: scrollIndex)
+        // Keep the full layout for accurate long-distance seeks, but limit the
+        // spring and focus effects to rows near the visible area.
+        let motionRange = Int(viewportSize.height / max(1, fontSize * 2)) + 2
         return ScrollView {
-            VStack(spacing: usesImmersiveStyle ? fontSize * 0.85 : (usesSidePanelStyle ? 6 : fontSize * 0.7)) {
-                ForEach(Array(lyricLines.enumerated()), id: \.offset) { index, line in
-                    lyricRow(line: line, index: index, contentWidth: contentWidth)
+            VStack(spacing: usesImmersiveStyle ? fontSize * 0.68 : (usesSidePanelStyle ? 6 : fontSize * 0.7)) {
+                ForEach(lyricLines.indices, id: \.self) { index in
+                    let distance = abs(index - max(0, scrollIndex))
+                    let appliesMotion = usesImmersiveStyle && hasTimedLyrics && !isBrowsing && distance <= motionRange
+                    lyricRow(line: lyricLines[index], index: index, contentWidth: contentWidth,
+                             focusDuration: appliesMotion ? timing.focusDuration : nil)
                         // Compensate for the native scroll immediately, then let
                         // each row's visual position catch up with a spring.
                         // The anchor stays outside these transforms so wrapping
@@ -631,13 +656,17 @@ private struct TrackLyricsDisplay: View {
                         .modifier(ImmersiveLyricsRowMotion(
                             displacement: usesImmersiveStyle ? immersiveScrollDisplacement : 0
                         ))
-                        .animation(immersiveScrollAnimation(for: index), value: immersiveScrollDisplacement)
+                        .animation(appliesMotion && !reduceMotion
+                            ? Animation.spring(response: timing.response, dampingFraction: timing.damping, blendDuration: 0.06)
+                                .delay(Double(min(4, distance)) * timing.stagger)
+                            : nil, value: immersiveScrollDisplacement)
                         .background {
-                            if hasTimedLyrics, currentLineIndex == index, let lyricsTrackID {
+                            if hasTimedLyrics, !isBrowsing, max(0, scrollIndex) == index, let lyricsTrackID {
                                 LyricsScrollAnchor(
                                     trackID: lyricsTrackID,
-                                    lineIndex: index,
-                                    animated: lastScrolledTrackID == lyricsTrackID,
+                                    lineIndex: scrollIndex,
+                                    animated: scrollIndex >= 0 && !reduceMotion && lastScrolledTrackID == lyricsTrackID,
+                                    duration: timing.compactDuration,
                                     viewportAnchor: usesImmersiveStyle ? 0.4 : 0.5,
                                     usesRowSpring: usesImmersiveStyle
                                 ) { displacement, animatesRows in
@@ -658,6 +687,11 @@ private struct TrackLyricsDisplay: View {
             .padding(.bottom, usesImmersiveStyle ? viewportSize.height * 0.6 : (usesSidePanelStyle ? 28 : 20))
             .frame(maxWidth: .infinity)
             .textSelection(.disabled)
+            .background {
+                if hasTimedLyrics {
+                    LyricsScrollObserver(isBrowsing: $isBrowsing)
+                }
+            }
         }
         .scrollIndicators(usesImmersiveStyle ? .hidden : .automatic)
         .mask {
@@ -672,37 +706,52 @@ private struct TrackLyricsDisplay: View {
                     .init(color: .black.opacity(0.2), location: 0.95),
                     .init(color: .clear, location: 1)
                 ], startPoint: .top, endPoint: .bottom)
+            } else if usesSidePanelStyle && !reduceTransparency {
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0),
+                    .init(color: .black, location: 0.045),
+                    .init(color: .black, location: 0.955),
+                    .init(color: .clear, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
             } else {
                 Rectangle()
             }
         }
-    }
-
-    private func immersiveScrollAnimation(for index: Int) -> Animation? {
-        guard usesImmersiveStyle, hasTimedLyrics, !reduceMotion else { return nil }
-        let distance = min(4, abs(index - max(0, currentLineIndex)))
-        // Give the pull time to build, with a visible overshoot and a longer
-        // stagger so neighbouring lines feel attached to the focused line.
-        return .spring(response: 0.82, dampingFraction: 0.62, blendDuration: 0.16)
-            .delay(Double(distance) * 0.06)
-    }
-
-    @ViewBuilder
-    private func lyricRow(line: LyricLine, index: Int, contentWidth: CGFloat) -> some View {
-        if usesImmersiveStyle && hasTimedLyrics {
-            Button {
-                playbackManager.seekTo(time: line.startTime)
-            } label: {
-                lyricRowContent(line: line, index: index, contentWidth: contentWidth)
-                    .contentShape(Rectangle())
+        .overlay(alignment: .bottomTrailing) {
+            if hasTimedLyrics && isBrowsing {
+                Button {
+                    isBrowsing = false
+                } label: {
+                    Image(systemName: "scope")
+                        .frame(width: 30, height: 30)
+                        .background(.regularMaterial, in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help("Return to current lyric")
+                .accessibilityLabel("Return to current lyric")
+                .padding(12)
             }
-            .buttonStyle(.plain)
-        } else {
-            lyricRowContent(line: line, index: index, contentWidth: contentWidth)
         }
     }
 
-    private func lyricRowContent(line: LyricLine, index: Int, contentWidth: CGFloat) -> some View {
+    @ViewBuilder
+    private func lyricRow(line: LyricLine, index: Int, contentWidth: CGFloat, focusDuration: Double?) -> some View {
+        let row = lyricRowContent(line: line, index: index, contentWidth: contentWidth, focusDuration: focusDuration)
+        if (usesImmersiveStyle || usesSidePanelStyle) && hasTimedLyrics && !line.text.isEmpty {
+            Button {
+                isBrowsing = false
+                playbackManager.seekTo(time: max(0, line.startTime))
+            } label: {
+                row.contentShape(Rectangle())
+            }
+            .buttonStyle(LyricsRowButtonStyle(tint: activeColor))
+        } else {
+            row
+        }
+    }
+
+    private func lyricRowContent(line: LyricLine, index: Int, contentWidth: CGFloat, focusDuration: Double?) -> some View {
         let isCurrent = hasTimedLyrics && (currentLineIndex == index ||
             (line.duetSide != nil && line.isActive(at: sampledPlaybackTime)))
         let alignment: Alignment = usesImmersiveStyle && line.duetSide == nil ? .leading : line.frameAlignment
@@ -748,12 +797,18 @@ private struct TrackLyricsDisplay: View {
         .frame(maxWidth: maximumTextWidth, alignment: alignment)
         .frame(maxWidth: .infinity, alignment: alignment)
         .padding(.horizontal, horizontalPadding)
-        .padding(.vertical, usesImmersiveStyle ? fontSize * 0.4 : (usesSidePanelStyle ? 10 : 0))
+        .padding(.vertical, usesImmersiveStyle ? fontSize * 0.35 : (usesSidePanelStyle ? 10 : 0))
+        .background {
+            if usesSidePanelStyle && sidePanelLyricsHighlight && isCurrent && !line.text.isEmpty {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.08))
+            }
+        }
         // Scope the transition to visual focus; lyric timing, word fill and
         // native scrolling continue to update independently.
-        .animation(usesImmersiveStyle && !reduceMotion ? .easeInOut(duration: 0.3) : nil) { content in
+        .animation(reduceMotion ? nil : focusDuration.map { .easeInOut(duration: $0) }) { content in
             content
-                .blur(radius: immersiveBlurRadius(index: index, isCurrent: isCurrent))
+                .blur(radius: focusDuration == nil ? 0 : immersiveBlurRadius(index: index, isCurrent: isCurrent))
                 .opacity(immersiveOpacity(index: index, isCurrent: isCurrent))
         }
     }
@@ -764,14 +819,14 @@ private struct TrackLyricsDisplay: View {
         // A restrained radius preserves the shape of the letters. Use opacity
         // for depth rather than smearing distant lines into large bright blobs.
         let fontScale = min(1.3, max(0.85, fontSize / 36))
-        return (0.8 + (distance - 1) * 0.45) * fontScale
+        return (distance - 1) * 0.4 * fontScale
     }
 
     private func immersiveOpacity(index: Int, isCurrent: Bool) -> Double {
-        guard usesImmersiveStyle, hasTimedLyrics, !isCurrent else { return 1 }
+        guard usesImmersiveStyle, hasTimedLyrics, !isCurrent, !isBrowsing, !reduceTransparency else { return 1 }
         let distance = min(5, max(1, abs(index - max(0, currentLineIndex))))
-        let nearestOpacity = index < currentLineIndex ? 0.7 : 0.88
-        return max(0.18, nearestOpacity - Double(distance - 1) * 0.14)
+        let nearestOpacity = index < currentLineIndex ? 0.65 : 0.96
+        return max(0.32, nearestOpacity - Double(distance - 1) * 0.12)
     }
 
     private var lyricLineSpacing: CGFloat {
@@ -786,6 +841,7 @@ private struct TrackLyricsDisplay: View {
     }
 
     private func refreshPlaybackSample() {
+        boundaryScheduler.setLines(hasTimedLyrics ? lyricLines : [])
         sampledPlaybackTime = playbackManager.playbackProgressState.currentTime
         updateCurrentLine(for: sampledPlaybackTime)
         resetLineBoundarySchedule(at: sampledPlaybackTime)
@@ -802,6 +858,12 @@ private struct TrackLyricsDisplay: View {
             holdPreviousLine: usesImmersiveStyle
         )
 
+        // Compact views clear their highlight during gaps. Keep a separate
+        // scroll target so returning to the intro always restores the top.
+        let target = newIndex >= 0 ? newIndex : (lyricLines.lastIndex { $0.startTime <= time } ?? -1)
+        if scrollIndex != target {
+            scrollIndex = target
+        }
         if newIndex != currentLineIndex {
             currentLineIndex = newIndex
         }
@@ -814,9 +876,7 @@ private struct TrackLyricsDisplay: View {
         }
         boundaryScheduler.reset(
             sampleTime: sampleTime,
-            isPlaying: playbackManager.isPlaying,
-            lines: lyricLines,
-            isTimed: true
+            isPlaying: playbackManager.isPlaying
         ) { boundaryTime in
             sampledPlaybackTime = boundaryTime
             updateCurrentLine(for: boundaryTime)
@@ -829,9 +889,7 @@ private struct TrackLyricsDisplay: View {
             return
         }
         let transitionTime = boundaryScheduler.transition(
-            isPlaying: isPlaying,
-            lines: lyricLines,
-            isTimed: true
+            isPlaying: isPlaying
         ) { boundaryTime in
             sampledPlaybackTime = boundaryTime
             updateCurrentLine(for: boundaryTime)
@@ -913,41 +971,33 @@ private struct LyricsScrollAnchor: NSViewRepresentable {
     let trackID: UUID
     let lineIndex: Int
     let animated: Bool
+    let duration: Double
     var viewportAnchor: CGFloat = 0.5
     var usesRowSpring = false
     let onScroll: (_ displacement: CGFloat, _ animatesRows: Bool) -> Void
 
     func makeNSView(context: Context) -> LyricsScrollAnchorView {
-        let view = LyricsScrollAnchorView()
-        view.configure(trackID: trackID, lineIndex: lineIndex, animated: animated, viewportAnchor: viewportAnchor, usesRowSpring: usesRowSpring, onScroll: onScroll)
-        return view
+        LyricsScrollAnchorView()
     }
 
     func updateNSView(_ view: LyricsScrollAnchorView, context: Context) {
-        view.configure(trackID: trackID, lineIndex: lineIndex, animated: animated, viewportAnchor: viewportAnchor, usesRowSpring: usesRowSpring, onScroll: onScroll)
+        view.configure(self)
     }
 }
 
 @MainActor
 private final class LyricsScrollAnchorView: NSView {
-    private var target: (trackID: UUID, lineIndex: Int)?
-    private var animated = false
-    private var viewportAnchor: CGFloat = 0.5
-    private var usesRowSpring = false
-    private var onScroll: ((CGFloat, Bool) -> Void)?
+    private var target: LyricsScrollAnchor?
     private var scrollScheduled = false
     private var hasScrolled = false
     private var lastViewportSize: NSSize?
 
-    func configure(trackID: UUID, lineIndex: Int, animated: Bool, viewportAnchor: CGFloat, usesRowSpring: Bool, onScroll: @escaping (CGFloat, Bool) -> Void) {
-        if target?.trackID != trackID || target?.lineIndex != lineIndex || self.viewportAnchor != viewportAnchor {
-            target = (trackID, lineIndex)
+    func configure(_ anchor: LyricsScrollAnchor) {
+        if target?.trackID != anchor.trackID || target?.lineIndex != anchor.lineIndex
+            || target?.viewportAnchor != anchor.viewportAnchor {
             hasScrolled = false
         }
-        self.animated = animated
-        self.viewportAnchor = viewportAnchor
-        self.usesRowSpring = usesRowSpring
-        self.onScroll = onScroll
+        target = anchor
         scheduleScroll()
     }
 
@@ -975,7 +1025,7 @@ private final class LyricsScrollAnchorView: NSView {
     }
 
     private func scrollToCenter() {
-        guard !hasScrolled, bounds.height > 0,
+        guard !hasScrolled, window != nil, let target, bounds.height > 0,
               let scrollView = enclosingScrollView,
               let documentView = scrollView.documentView else { return }
 
@@ -985,7 +1035,7 @@ private final class LyricsScrollAnchorView: NSView {
         let row = convert(bounds, to: documentView)
         let proposedOrigin = NSPoint(
             x: clipView.bounds.origin.x,
-            y: row.midY - clipView.bounds.height * viewportAnchor
+            y: target.lineIndex < 0 ? 0 : row.midY - clipView.bounds.height * target.viewportAnchor
         )
         let origin = clipView.constrainBoundsRect(NSRect(
             origin: proposedOrigin,
@@ -993,19 +1043,16 @@ private final class LyricsScrollAnchorView: NSView {
         )).origin
         hasScrolled = true
 
-        let shouldAnimate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if usesRowSpring {
-            let displacement = origin.y - clipView.bounds.origin.y
-            // Opening a song, resizing, or seeking far across it should place
-            // the lyrics directly instead of pulling a whole viewport past.
-            let animatesRows = shouldAnimate && !viewportChanged
-                && abs(displacement) < clipView.bounds.height * 0.75
-            onScroll?(displacement, animatesRows)
-            clipView.scroll(to: origin)
-            scrollView.reflectScrolledClipView(clipView)
-        } else if shouldAnimate {
+        let displacement = origin.y - clipView.bounds.origin.y
+        let shouldAnimate = target.animated && !viewportChanged
+            && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            && abs(displacement) < clipView.bounds.height * 0.75
+        if target.usesRowSpring {
+            target.onScroll(displacement, shouldAnimate)
+        }
+        if !target.usesRowSpring && shouldAnimate {
             NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.45
+                context.duration = target.duration
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 clipView.animator().setBoundsOrigin(origin)
             }
@@ -1013,6 +1060,71 @@ private final class LyricsScrollAnchorView: NSView {
             clipView.scroll(to: origin)
             scrollView.reflectScrolledClipView(clipView)
         }
-        if !usesRowSpring { onScroll?(0, false) }
+        if !target.usesRowSpring { target.onScroll(0, false) }
+    }
+}
+
+private struct LyricsRowButtonStyle: ButtonStyle {
+    let tint: Color
+    @State private var hovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(tint.opacity(configuration.isPressed ? 0.10 : (hovered ? 0.055 : 0)))
+            }
+            .onHover { hovered = $0 }
+    }
+}
+
+/// AppKit's live scroll notifications distinguish user input from our own
+/// clip-view positioning, including mouse wheels without gesture phases.
+private struct LyricsScrollObserver: NSViewRepresentable {
+    @Binding var isBrowsing: Bool
+
+    func makeNSView(context: Context) -> ObserverView {
+        ObserverView()
+    }
+
+    func updateNSView(_ view: ObserverView, context: Context) {
+        view.setBrowsing = { browsing in
+            if isBrowsing != browsing { isBrowsing = browsing }
+        }
+    }
+
+    @MainActor
+    final class ObserverView: NSView {
+        var setBrowsing: ((Bool) -> Void)?
+        private var trackingScroll = false
+        private var resumeTask: Task<Void, Never>?
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            let center = NotificationCenter.default
+            center.removeObserver(self)
+            resumeTask?.cancel()
+            trackingScroll = false
+            guard window != nil, let scroll = enclosingScrollView else { return }
+            for name in [NSScrollView.willStartLiveScrollNotification, NSScrollView.didLiveScrollNotification,
+                         NSScrollView.didEndLiveScrollNotification] {
+                center.addObserver(self, selector: #selector(handleScroll), name: name, object: scroll)
+            }
+        }
+
+        @objc private func handleScroll(_ notification: Notification) {
+            resumeTask?.cancel()
+            if notification.name == NSScrollView.willStartLiveScrollNotification {
+                trackingScroll = true
+            } else if notification.name == NSScrollView.didEndLiveScrollNotification {
+                trackingScroll = false
+            }
+            setBrowsing?(true)
+            guard !trackingScroll else { return }
+            resumeTask = Task { [weak self] in
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                self?.setBrowsing?(false)
+            }
+        }
     }
 }

@@ -181,34 +181,30 @@ struct TrackTableView: View {
     
     private func initializeSortedTracks() {
         sortTask?.cancel()
-        // Check for custom sort on playlists (position-based order from DB)
-        if let playlistID = playlistID,
-           PlaylistSortManager.shared.getSortField(for: playlistID) == .custom {
-            isCustomSort = true
-            sortedTracks = tracks
+        isCustomSort = playlistID.map { PlaylistSortManager.shared.getSortField(for: $0) == .custom } ?? false
+        if isCustomSort {
+            performBackgroundSort(with: sortOrder)
             return
         }
 
-        // Follow overridden sort order for entities and playlists
+        let order: [KeyPathComparator<Track>]
         if entityID != nil || playlistID != nil {
-            sortOrder = sortContext.normalized(sortOrder)
-            sortedTracks = tracks.sorted(using: sortOrder)
-            return
+            order = sortContext.normalized(sortOrder)
+        } else if let savedSort = UserDefaults.standard.dictionary(forKey: "trackTableSortOrder"),
+                  let key = savedSort["key"] as? String,
+                  let ascending = savedSort["ascending"] as? Bool,
+                  let field = TrackSortField.from(storageKey: key) {
+            order = sortContext.normalized([field.getComparator(ascending: ascending)])
+        } else {
+            order = [KeyPathComparator(\Track.title, order: .forward)]
         }
 
-        if let savedSort = UserDefaults.standard.dictionary(forKey: "trackTableSortOrder"),
-           let key = savedSort["key"] as? String,
-           let ascending = savedSort["ascending"] as? Bool,
-           let field = TrackSortField.from(storageKey: key) {
-            let order = sortContext.normalized([field.getComparator(ascending: ascending)])
+        if order != sortOrder {
+            // The binding's onChange schedules the sort for the restored order.
             sortOrder = order
-            sortedTracks = tracks.sorted(using: order)
-            return
+        } else {
+            performBackgroundSort(with: order)
         }
-        
-        let defaultComparator = KeyPathComparator(\Track.title, order: .forward)
-        sortOrder = [defaultComparator]
-        sortedTracks = tracks.sorted(using: [defaultComparator])
     }
     
     private func handleDoubleTap(on track: Track) {
@@ -245,17 +241,28 @@ struct TrackTableView: View {
         // Immediately replace membership (including empty results); never leave
         // rows from the previous query visible while the new sort is running.
         sortedTracks = tracks
-        selection.formIntersection(Set(tracks.map(\.id)))
-        guard !isCustomSort, !tracks.isEmpty else { return }
+        if !selection.isEmpty {
+            selection.formIntersection(tracks.lazy.map(\.id))
+        }
+        guard !isCustomSort, tracks.count > 1 else { return }
 
         let initialTracks = tracks
         let effectiveSortOrder = sortContext.normalized(newSortOrder)
 
         sortTask = Task { @MainActor in
-            let sorted = await Task.detached(priority: .userInitiated) {
-                initialTracks.sorted(using: effectiveSortOrder)
-            }.value
             guard !Task.isCancelled else { return }
+            let worker = Task.detached(priority: .userInitiated) {
+                try initialTracks.sorted { lhs, rhs in
+                    try Task.checkCancellation()
+                    return effectiveSortOrder.compare(lhs, rhs) == .orderedAscending
+                }
+            }
+            let sorted = await withTaskCancellationHandler {
+                try? await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard !Task.isCancelled, let sorted else { return }
             sortedTracks = sorted
             sortTask = nil
         }
@@ -330,7 +337,7 @@ struct TrackTableView: View {
         if let customSort = notification.userInfo?["isCustomSort"] as? Bool {
             isCustomSort = customSort
             if customSort {
-                sortedTracks = tracks
+                performBackgroundSort(with: sortOrder)
                 return
             }
         }

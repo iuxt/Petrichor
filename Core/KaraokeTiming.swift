@@ -93,6 +93,13 @@ final class KaraokeLineBoundaryScheduler: ObservableObject {
     private let clock = ContinuousClock()
     private var anchor: KaraokePlaybackTimeAnchor
     private var task: Task<Void, Never>?
+    private var boundaries: [TimeInterval] = []
+
+    /// Rebuild on lyric changes (including timing previews), not on each clock sample.
+    func setLines(_ lines: [LyricLine]) {
+        cancel()
+        boundaries = KaraokeLineBoundaries.all(in: lines)
+    }
 
     init() {
         let now = clock.now
@@ -106,8 +113,6 @@ final class KaraokeLineBoundaryScheduler: ObservableObject {
     func reset(
         sampleTime: TimeInterval,
         isPlaying: Bool,
-        lines: [LyricLine],
-        isTimed: Bool,
         onBoundary: @escaping @MainActor (TimeInterval) -> Void
     ) {
         let now = clock.now
@@ -116,19 +121,17 @@ final class KaraokeLineBoundaryScheduler: ObservableObject {
             sampleInstant: now,
             isPlaying: isPlaying
         )
-        schedule(lines: lines, isTimed: isTimed, onBoundary: onBoundary)
+        schedule(onBoundary: onBoundary)
     }
 
     @discardableResult
     func transition(
         isPlaying: Bool,
-        lines: [LyricLine],
-        isTimed: Bool,
         onBoundary: @escaping @MainActor (TimeInterval) -> Void
     ) -> TimeInterval {
         let now = clock.now
         anchor = anchor.reanchored(at: now, isPlaying: isPlaying, upperBound: nil)
-        schedule(lines: lines, isTimed: isTimed, onBoundary: onBoundary)
+        schedule(onBoundary: onBoundary)
         return anchor.sampleTime
     }
 
@@ -137,19 +140,39 @@ final class KaraokeLineBoundaryScheduler: ObservableObject {
         task = nil
     }
 
+    /// Line selection can only change at a start or end, including on backward seeks.
+    func crossesBoundary(from previous: TimeInterval, to time: TimeInterval) -> Bool {
+        let next = firstBoundaryIndex(after: min(previous, time))
+        return next < boundaries.endIndex && boundaries[next] <= max(previous, time)
+    }
+
+    private func firstBoundaryIndex(after time: TimeInterval) -> Int {
+        var lower = boundaries.startIndex
+        var upper = boundaries.endIndex
+        while lower < upper {
+            let mid = (lower + upper) / 2
+            if boundaries[mid] <= time {
+                lower = mid + 1
+            } else {
+                upper = mid
+            }
+        }
+        return lower
+    }
+
     private func schedule(
-        lines: [LyricLine],
-        isTimed: Bool,
         onBoundary: @escaping @MainActor (TimeInterval) -> Void
     ) {
         cancel()
-        guard isTimed, anchor.isPlaying else { return }
+        guard anchor.isPlaying else { return }
 
         let scheduledAnchor = anchor
-        let boundaries = KaraokeLineBoundaries.all(in: lines)
+        let lower = firstBoundaryIndex(after: anchor.sampleTime)
+        guard lower < boundaries.endIndex else { return }
+        let upcoming = boundaries[lower...]
         let clock = clock
         task = Task { @MainActor in
-            for boundary in boundaries where boundary > scheduledAnchor.sampleTime {
+            for boundary in upcoming {
                 guard !Task.isCancelled else { return }
                 let delay = max(0, boundary - scheduledAnchor.sampleTime)
                 let deadline = scheduledAnchor.sampleInstant.advanced(by: .seconds(delay))

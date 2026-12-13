@@ -123,9 +123,7 @@ extension LibraryManager {
                         let refreshed = await Task.detached(priority: .utility) {
                             database.getTracks(byIds: ids)
                         }.value
-                        for track in refreshed {
-                            coordinator.playlistManager.applyMetadataEditResult(track)
-                        }
+                        coordinator.playlistManager.applyMetadataEditResults(refreshed)
                     }
                     loadMusicLibrary()
                 } catch {
@@ -141,7 +139,7 @@ extension LibraryManager {
 
         loadLibraryCategories()
         updateSearchResults()
-        updateTotalCounts()
+        refreshEntities()
 
         Logger.info("Loaded \(folders.count) folders and \(totalTrackCount) tracks from database")
 
@@ -165,7 +163,6 @@ extension LibraryManager {
             coordinator.handleLibraryChanged()
         }
 
-        refreshEntities()
         // Post notification that library is loaded
         NotificationCenter.default.post(name: NSNotification.Name("LibraryDidLoad"), object: nil)
     }
@@ -199,7 +196,7 @@ extension LibraryManager {
     /// load-once, so they must be invalidated rather than re-requested.
     func reloadForDuplicateVisibilityChange() {
         refreshLibraryCategories()
-        updateTotalCounts()
+        updateTotalCounts(notify: false)
         Task {
             let loaded = await Task.detached { self.databaseManager.getAllTracks() }.value
             await MainActor.run {
@@ -347,8 +344,6 @@ extension LibraryManager {
             await MainActor.run { [weak self] in
                 self?.refreshLibraryCategories()
                 self?.loadMusicLibrary()
-                self?.updateSearchResults()
-                self?.updateTotalCounts()
                 self?.refreshDiscoverTracks()
 
                 // Stop activity after everything is done

@@ -100,7 +100,9 @@ struct KaraokeLyricText: View {
     var body: some View {
         // Let immersive word movement use the system animation cadence instead
         // of limiting it to 30 fps. Color-only karaoke keeps its lower cadence.
-        TimelineView(.animation(minimumInterval: usesWordLift ? nil : 1.0 / 30.0, paused: !isPlaying)) { _ in
+        let finished = line.endTime.map { sampleTime >= $0 } ?? false
+        TimelineView(.animation(minimumInterval: usesWordLift && !reduceMotion ? nil : 1.0 / 30.0,
+                                paused: !isPlaying || finished)) { _ in
             let renderTime = anchor.time(at: clock.now, upperBound: line.endTime)
             KaraokeTextRepresentable(
                 line: line,
@@ -311,6 +313,7 @@ final class KaraokeTextRendererView: NSView {
     private var line = LyricLine(text: "", startTime: 0)
     private var fillFractions: [Double] = []
     private var reduceMotion = false
+    private var liftScale: CGFloat = 1
     private var configuration: Configuration?
     private var glyphClusters: [KaraokeGlyphCluster]?
     private var wordImages: [NSRange: [WordFragment]] = [:]
@@ -380,6 +383,13 @@ final class KaraokeTextRendererView: NSView {
         self.line = line
         self.fillFractions = newFillFractions
         self.reduceMotion = reduceMotion
+        // Keep layout headroom stable even when short syllables move less.
+        if usesWordLift, let segments = line.timingSegments, !segments.isEmpty {
+            let averageDuration = segments.reduce(0) { $0 + $1.duration } / Double(segments.count)
+            liftScale = min(1, max(0.55, averageDuration / 0.24))
+        } else {
+            liftScale = 1
+        }
 
         let font = makeFont(name: fontName, size: fontSize, weight: fontWeight.nsWeight)
         let paragraph = NSMutableParagraphStyle()
@@ -538,7 +548,7 @@ final class KaraokeTextRendererView: NSView {
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         // Pixel-align the resting displacement so the moving image joins the
         // directly drawn, completed words without a final positional jump.
-        let maximumLift = (wordLiftHeadroom * scale).rounded() / scale
+        let maximumLift = (wordLiftHeadroom * liftScale * scale).rounded() / scale
         for cluster in clusters {
             let progress = cluster.fillFraction(segments: segments, fillFractions: fillFractions)
             let lift = reduceMotion ? 0 : maximumLift * KaraokeWordLift.fraction(for: progress)

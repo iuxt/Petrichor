@@ -1,6 +1,19 @@
 import AppKit
 import SwiftUI
 
+enum DesktopLyricsColor: String {
+    case automatic, accent, white, yellow
+
+    var color: Color {
+        switch self {
+        case .automatic: .primary
+        case .accent: .accentColor
+        case .white: .white
+        case .yellow: .yellow
+        }
+    }
+}
+
 struct DesktopLyricsView: View {
     @EnvironmentObject private var playbackManager: PlaybackManager
     @EnvironmentObject private var playbackProgressState: PlaybackProgressState
@@ -10,6 +23,12 @@ struct DesktopLyricsView: View {
 
     @AppStorage("desktopLyricsClickThrough")
     private var desktopLyricsClickThrough = false
+
+    @AppStorage("desktopLyricsBackgroundOpacity")
+    private var desktopLyricsBackgroundOpacity = 1.0
+
+    @AppStorage("desktopLyricsColor")
+    private var desktopLyricsColor = DesktopLyricsColor.automatic
 
     @AppStorage("desktopLyricsFontName")
     private var desktopLyricsFontName = LyricsFontSettings.systemFontName
@@ -70,7 +89,7 @@ struct DesktopLyricsView: View {
             let scale = min(geometry.size.width / defaultSize.width, geometry.size.height / defaultSize.height)
             content
                 .frame(width: defaultSize.width, height: defaultSize.height)
-                .background(background)
+                .background(background.opacity(desktopLyricsBackgroundOpacity))
                 .scaleEffect(scale)
                 .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
         }
@@ -133,14 +152,14 @@ struct DesktopLyricsView: View {
                     fontName: desktopLyricsFontName == LyricsFontSettings.systemFontName ? nil : desktopLyricsFontName,
                     fontSize: lyricFontSize,
                     fontWeight: .regular,
-                    activeColor: active ? .primary : .secondary,
+                    activeColor: active ? desktopLyricsColor.color : .secondary,
                     inactiveColor: .secondary,
                     lineLimit: 1
                 )
             } else {
                 Text(line.text)
                     .font(desktopFont(size: lyricFontSize, weight: .regular))
-                    .foregroundStyle(active ? Color.primary : Color.secondary)
+                    .foregroundStyle(active ? desktopLyricsColor.color : Color.secondary)
                     .lineLimit(1)
             }
         }

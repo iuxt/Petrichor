@@ -5,6 +5,7 @@ test_dir=$(mktemp -d)
 trap 'rm -rf "$test_dir"' EXIT
 cat > "$test_dir/QueueStubs.swift" <<'SWIFT'
 import Foundation
+enum AppInfo { static let version = "test" }
 struct Track { var libraryPath: String { url.standardizedFileURL.path }; let id: UUID; let trackId: Int64?; let url: URL; var title: String; var artist = "Artist"; var album = "Album"; var duration = 180.0 }
 struct Playlist { var tracks: [Track] }
 class LibraryManager { var tracks: [Track] = [] }
@@ -179,6 +180,49 @@ updated.title = "After"
 precondition(old.id == updated.id && old != updated && [old] != [updated])
 precondition(old == old)
 print("Metadata value equality regression passed")
+''')
+updates = Path('Managers/Playlist/PMTrackUpdate.swift').read_text()
+methods = updates[updates.index('    func applyMetadataEditResult('):updates.index('    /// Reevaluate smart-playlist')]
+with (out / 'TrackEquality.swift').open('a') as fixture:
+    fixture.write(r'''
+struct Playlist { var tracks: [Track] }
+final class Player {
+    var received: [Track] = []
+    func applyMetadataEditResult(_ track: Track) { received.append(track) }
+}
+final class PlaylistManager {
+    let audioPlayer: Player? = Player()
+    var queueWrites = 0, playlistWrites = 0
+    var currentQueue: [Track] = [] { didSet { queueWrites += 1 } }
+    var playlists: [Playlist] = [] { didSet { playlistWrites += 1 } }
+''' + methods + r'''
+}
+let manager = PlaylistManager()
+let rows = (0..<4000).map { index in
+    var row = old.withRowID(UUID())
+    row.trackId = Int64(index)
+    return row
+}
+let repeated = rows[10].withRowID(UUID())
+manager.currentQueue = rows + [repeated]
+manager.playlists = [Playlist(tracks: [rows[3999], repeated, rows[10], rows[0]])]
+let identifiers = manager.currentQueue.map(\.id)
+let playlistIDs = manager.playlists[0].tracks.map(\.id)
+let changes = rows.dropFirst().map { row in
+    var changed = row.withRowID(UUID())
+    changed.title = String(row.trackId!)
+    return changed
+}
+manager.applyMetadataEditResults(changes)
+precondition(manager.currentQueue.map(\.id) == identifiers)
+precondition(manager.playlists[0].tracks.map(\.id) == playlistIDs)
+precondition(manager.currentQueue.last?.title == "10")
+precondition(manager.playlists[0].tracks.map(\.title) == ["3999", "10", "10", "Before"])
+precondition(manager.audioPlayer?.received == changes)
+precondition(manager.queueWrites == 2 && manager.playlistWrites == 2, "Expected one publication per collection after setup")
+manager.applyMetadataEditResults(changes)
+precondition(manager.queueWrites == 2 && manager.playlistWrites == 2, "Unchanged rows must not republish")
+print("Batch updates preserve duplicate occurrences and publish each changed collection once")
 ''')
 relocation = source[source.index('func relocateFolders('):source.index('    func addFolders(')]
 statements = re.findall(r'db.execute\(sql: """(.*?)"""', relocation, re.S)
