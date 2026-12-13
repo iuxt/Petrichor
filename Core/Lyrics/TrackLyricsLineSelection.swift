@@ -25,29 +25,14 @@ enum TrackLyricsLineSelection {
     }
 }
 
-/// Base the animation on the time available before the next lyric change.
-/// A short explicit end also matters for overlapping voices and gaps.
-struct LyricsScrollTiming {
-    let response: Double
-    let damping: Double
-    let stagger: Double
-    let focusDuration: Double
-    let compactDuration: Double
-
-    init(lines: [LyricLine], index: Int) {
-        let interval: TimeInterval
-        if lines.indices.contains(index) {
-            let line = lines[index]
-            let next = lines.indices.contains(index + 1) ? lines[index + 1].startTime : .infinity
-            interval = min(next, line.endTime ?? .infinity) - line.startTime
-        } else {
-            interval = 0
-        }
+enum LyricsScrollTiming {
+    /// Only compact views adapt to the next boundary. Immersive rows use a fixed spring.
+    static func compactDuration(lines: [LyricLine], index: Int) -> TimeInterval {
+        guard lines.indices.contains(index) else { return 0.16 }
+        let line = lines[index]
+        let next = lines.indices.contains(index + 1) ? lines[index + 1].startTime : .infinity
+        let interval = min(next, line.endTime ?? .infinity) - line.startTime
         let pace = min(1, max(0, (interval - 0.35) / 1.65))
-        response = 0.34 + 0.34 * pace
-        damping = 0.90 - 0.14 * pace
-        stagger = 0.012 + 0.028 * pace
-        focusDuration = 0.14 + 0.10 * pace
-        compactDuration = 0.16 + 0.14 * pace
+        return 0.16 + 0.14 * pace
     }
 }

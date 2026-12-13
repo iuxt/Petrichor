@@ -635,17 +635,16 @@ private struct TrackLyricsDisplay: View {
         let horizontalPadding: CGFloat = usesImmersiveStyle ? 8 : (usesSidePanelStyle ? 16 : 20)
         let contentWidth = max(1, viewportSize.width - horizontalPadding * 2)
 
-        let timing = LyricsScrollTiming(lines: lyricLines, index: scrollIndex)
         // Keep the full layout for accurate long-distance seeks, but limit the
         // spring and focus effects to rows near the visible area.
         let motionRange = Int(viewportSize.height / max(1, fontSize * 2)) + 2
         return ScrollView {
-            VStack(spacing: usesImmersiveStyle ? fontSize * 0.68 : (usesSidePanelStyle ? 6 : fontSize * 0.7)) {
+            VStack(spacing: usesImmersiveStyle ? fontSize * 0.85 : (usesSidePanelStyle ? 6 : fontSize * 0.7)) {
                 ForEach(lyricLines.indices, id: \.self) { index in
                     let distance = abs(index - max(0, scrollIndex))
                     let appliesMotion = usesImmersiveStyle && hasTimedLyrics && !isBrowsing && distance <= motionRange
                     lyricRow(line: lyricLines[index], index: index, contentWidth: contentWidth,
-                             focusDuration: appliesMotion ? timing.focusDuration : nil)
+                             appliesMotion: appliesMotion)
                         // Compensate for the native scroll immediately, then let
                         // each row's visual position catch up with a spring.
                         // The anchor stays outside these transforms so wrapping
@@ -657,8 +656,8 @@ private struct TrackLyricsDisplay: View {
                             displacement: usesImmersiveStyle ? immersiveScrollDisplacement : 0
                         ))
                         .animation(appliesMotion && !reduceMotion
-                            ? Animation.spring(response: timing.response, dampingFraction: timing.damping, blendDuration: 0.06)
-                                .delay(Double(min(4, distance)) * timing.stagger)
+                            ? Animation.spring(response: 0.82, dampingFraction: 0.62, blendDuration: 0.16)
+                                .delay(Double(min(4, distance)) * 0.06)
                             : nil, value: immersiveScrollDisplacement)
                         .background {
                             if hasTimedLyrics, !isBrowsing, max(0, scrollIndex) == index, let lyricsTrackID {
@@ -666,7 +665,7 @@ private struct TrackLyricsDisplay: View {
                                     trackID: lyricsTrackID,
                                     lineIndex: scrollIndex,
                                     animated: scrollIndex >= 0 && !reduceMotion && lastScrolledTrackID == lyricsTrackID,
-                                    duration: timing.compactDuration,
+                                    duration: LyricsScrollTiming.compactDuration(lines: lyricLines, index: scrollIndex),
                                     viewportAnchor: usesImmersiveStyle ? 0.4 : 0.5,
                                     usesRowSpring: usesImmersiveStyle
                                 ) { displacement, animatesRows in
@@ -736,8 +735,8 @@ private struct TrackLyricsDisplay: View {
     }
 
     @ViewBuilder
-    private func lyricRow(line: LyricLine, index: Int, contentWidth: CGFloat, focusDuration: Double?) -> some View {
-        let row = lyricRowContent(line: line, index: index, contentWidth: contentWidth, focusDuration: focusDuration)
+    private func lyricRow(line: LyricLine, index: Int, contentWidth: CGFloat, appliesMotion: Bool) -> some View {
+        let row = lyricRowContent(line: line, index: index, contentWidth: contentWidth, appliesMotion: appliesMotion)
         if (usesImmersiveStyle || usesSidePanelStyle) && hasTimedLyrics && !line.text.isEmpty {
             Button {
                 isBrowsing = false
@@ -751,7 +750,7 @@ private struct TrackLyricsDisplay: View {
         }
     }
 
-    private func lyricRowContent(line: LyricLine, index: Int, contentWidth: CGFloat, focusDuration: Double?) -> some View {
+    private func lyricRowContent(line: LyricLine, index: Int, contentWidth: CGFloat, appliesMotion: Bool) -> some View {
         let isCurrent = hasTimedLyrics && (currentLineIndex == index ||
             (line.duetSide != nil && line.isActive(at: sampledPlaybackTime)))
         let alignment: Alignment = usesImmersiveStyle && line.duetSide == nil ? .leading : line.frameAlignment
@@ -797,7 +796,7 @@ private struct TrackLyricsDisplay: View {
         .frame(maxWidth: maximumTextWidth, alignment: alignment)
         .frame(maxWidth: .infinity, alignment: alignment)
         .padding(.horizontal, horizontalPadding)
-        .padding(.vertical, usesImmersiveStyle ? fontSize * 0.35 : (usesSidePanelStyle ? 10 : 0))
+        .padding(.vertical, usesImmersiveStyle ? fontSize * 0.4 : (usesSidePanelStyle ? 10 : 0))
         .background {
             if usesSidePanelStyle && sidePanelLyricsHighlight && isCurrent && !line.text.isEmpty {
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
@@ -806,9 +805,9 @@ private struct TrackLyricsDisplay: View {
         }
         // Scope the transition to visual focus; lyric timing, word fill and
         // native scrolling continue to update independently.
-        .animation(reduceMotion ? nil : focusDuration.map { .easeInOut(duration: $0) }) { content in
+        .animation(appliesMotion && !reduceMotion ? .easeInOut(duration: 0.3) : nil) { content in
             content
-                .blur(radius: focusDuration == nil ? 0 : immersiveBlurRadius(index: index, isCurrent: isCurrent))
+                .blur(radius: appliesMotion ? immersiveBlurRadius(index: index, isCurrent: isCurrent) : 0)
                 .opacity(immersiveOpacity(index: index, isCurrent: isCurrent))
         }
     }
@@ -819,14 +818,14 @@ private struct TrackLyricsDisplay: View {
         // A restrained radius preserves the shape of the letters. Use opacity
         // for depth rather than smearing distant lines into large bright blobs.
         let fontScale = min(1.3, max(0.85, fontSize / 36))
-        return (distance - 1) * 0.4 * fontScale
+        return (0.8 + (distance - 1) * 0.45) * fontScale
     }
 
     private func immersiveOpacity(index: Int, isCurrent: Bool) -> Double {
         guard usesImmersiveStyle, hasTimedLyrics, !isCurrent, !isBrowsing, !reduceTransparency else { return 1 }
         let distance = min(5, max(1, abs(index - max(0, currentLineIndex))))
-        let nearestOpacity = index < currentLineIndex ? 0.65 : 0.96
-        return max(0.32, nearestOpacity - Double(distance - 1) * 0.12)
+        let nearestOpacity = index < currentLineIndex ? 0.7 : 0.88
+        return max(0.18, nearestOpacity - Double(distance - 1) * 0.14)
     }
 
     private var lyricLineSpacing: CGFloat {

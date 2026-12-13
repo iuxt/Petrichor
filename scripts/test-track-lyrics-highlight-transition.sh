@@ -77,16 +77,14 @@ precondition(TrackLyricsLineSelection.currentIndex(in: duet, at: 2.5, holdPrevio
 precondition(TrackLyricsLineSelection.currentIndex(in: duet, at: 4, holdPreviousLine: true) == 0,
              "An active duet voice must take priority over a completed line")
 
-let rapid = LyricsScrollTiming(lines: [
+let rapid = LyricsScrollTiming.compactDuration(lines: [
     LyricLine(text: "a", startTime: 1), LyricLine(text: "b", startTime: 1.25)
 ], index: 0)
-let slow = LyricsScrollTiming(lines: lines, index: 0)
-precondition(rapid.response < slow.response && rapid.damping > slow.damping)
-precondition(rapid.stagger < slow.stagger && rapid.focusDuration < slow.focusDuration)
-precondition(rapid.compactDuration < 0.25 && rapid.compactDuration < slow.compactDuration)
-let short = LyricsScrollTiming(lines: [LyricLine(text: "a", startTime: 1, endTime: 1.2)], index: 0)
-precondition(short.response == rapid.response, "Short explicit ends must also speed up the motion")
-precondition(LyricsScrollTiming(lines: [], index: -1).stagger.isFinite)
+let slow = LyricsScrollTiming.compactDuration(lines: lines, index: 0)
+precondition(rapid < 0.25 && rapid < slow, "Compact views must keep pace with rapid lines")
+let short = LyricsScrollTiming.compactDuration(lines: [LyricLine(text: "a", startTime: 1, endTime: 1.2)], index: 0)
+precondition(short == rapid, "Short explicit ends must also speed up the motion")
+precondition(LyricsScrollTiming.compactDuration(lines: [], index: -1).isFinite)
 
 print("Immersive lyrics gap selection and scroll timing checks passed")
 SWIFT
