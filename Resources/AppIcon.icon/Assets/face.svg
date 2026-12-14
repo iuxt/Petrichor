@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="rose" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#CE858B"/>
+      <stop offset="1" stop-color="#A85B68"/>
+    </linearGradient>
+  </defs>
+  <circle fill="#2E2832" cx="397" cy="615" r="20"/>
+  <circle fill="#2E2832" cx="627" cy="615" r="20"/>
+  <path fill="url(#rose)" d="M482 689Q512 683 542 689C550 691 552 697 546 705L521 731Q512 741 503 731L478 705C472 697 474 691 482 689Z"/>
+</svg>

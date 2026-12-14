@@ -41,9 +41,10 @@ struct AboutTabView: View {
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 128, height: 128)
             } else {
-                Image(systemName: "drop.fill")
-                    .font(.system(size: 80))
-                    .foregroundColor(.accentColor)
+                Image("DefaultAppIcon")
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 104, height: 104)
             }
         }
     }

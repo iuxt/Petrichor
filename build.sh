@@ -196,6 +196,9 @@ trap 'exit 143' TERM
 
 # Copy completely before moving the old bundle, so failed copies leave it intact.
 install_command ditto "$PACKAGED_APP" "$STAGE_DIR/$APP_NAME.app"
+# ditto preserves the bundle's timestamp even when Xcode changes its icon.
+# Give macOS a fresh modification date when it discovers the replacement.
+install_command touch "$STAGE_DIR/$APP_NAME.app"
 
 # Request a normal quit so playback state and database changes are saved.
 # Never replace the bundle if the app refuses to quit or is still shutting down.

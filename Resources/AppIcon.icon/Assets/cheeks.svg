@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF9F3"/>
+      <stop offset="1" stop-color="#E8DFDA"/>
+    </linearGradient>
+    <linearGradient id="pearl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFBF7"/>
+      <stop offset="1" stop-color="#E9DFD9"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#cream)" d="M0 813C49 724 174 643 312 643C391 643 461 674 512 710C563 674 633 643 712 643C850 643 975 724 1024 813V1024H0Z"/>
+  <path fill="url(#pearl)" d="M0 813C49 724 174 643 312 643C391 643 461 674 512 710C557 793 557 932 512 1024H0Z"/>
+</svg>

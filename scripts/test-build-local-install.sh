@@ -36,12 +36,14 @@ printf 'new version\n' > "$app/version"
 /usr/bin/xattr -w com.apple.quarantine 0081 "$app"
 /usr/bin/xattr -w com.apple.quarantine 0081 "$app/Contents/MacOS/Petrichor"
 /usr/bin/xattr -w org.Petrichor.test keep "$app"
+# An incremental Xcode build can update resources without touching the bundle.
+touch -t 202001010000 "$app"
 SH
 
 cat > "$tmpdir/bin/ditto" <<'SH'
 #!/bin/bash
 if [ "${MOCK_COPY_FAIL:-false}" = true ] && [[ "$2" == */.Petrichor-install.*/* ]]; then exit 43; fi
-/bin/cp -R "$1" "$2"
+/bin/cp -pR "$1" "$2"
 SH
 
 cat > "$tmpdir/bin/mv" <<'SH'
@@ -146,6 +148,7 @@ rg -F "$fixture/build/local-" "$MOCK_ARGS" >/dev/null || fail "Default must use 
 seed_old_app
 run_build
 [ "$(cat "$target/version")" = 'new version' ] || fail "New app was not installed"
+[ ! "$target" -ot "$target/version" ] || fail "Installed app retained a stale bundle timestamp"
 [ ! -f "$target/obsolete-file" ] || fail "Replacement retained files from the old app"
 rg -Fx "ARCHS=$(uname -m)" "$MOCK_ARGS" >/dev/null || fail "Default architecture must match this Mac"
 rg -Fx 'MARKETING_VERSION=1.2.3' "$MOCK_ARGS" >/dev/null || fail "App version must come from VERSION"

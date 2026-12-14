@@ -1,153 +1,166 @@
 {
-  "fill" : {
-    "linear-gradient" : [
-      "display-p3:0.03500,0.22800,0.35500,1.00000",
-      "display-p3:0.03500,0.55500,0.47000,1.00000"
-    ],
-    "orientation" : {
-      "start" : {
-        "x" : 0.18,
-        "y" : 0.08
-      },
-      "stop" : {
-        "x" : 0.82,
-        "y" : 0.92
-      }
-    }
-  },
-  "groups" : [
+  "fill-specializations": [
     {
-      "layers" : [
-        {
-          "blend-mode" : "normal",
-          "fill-specializations" : [
-            {
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.02500,0.26000,0.33000,1.00000",
-                  "display-p3:0.01000,0.14500,0.20500,1.00000"
-                ],
-                "orientation" : {
-                  "start" : {
-                    "x" : 0.50,
-                    "y" : 0.22
-                  },
-                  "stop" : {
-                    "x" : 0.50,
-                    "y" : 0.82
-                  }
-                }
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.02000,0.21000,0.27500,1.00000",
-                  "display-p3:0.00500,0.10000,0.15000,1.00000"
-                ],
-                "orientation" : {
-                  "start" : {
-                    "x" : 0.50,
-                    "y" : 0.20
-                  },
-                  "stop" : {
-                    "x" : 0.50,
-                    "y" : 0.84
-                  }
-                }
-              }
-            },
-            {
-              "appearance" : "tinted",
-              "value" : {
-                "solid" : "display-p3:0.05000,0.05000,0.05000,0.90000"
-              }
-            }
-          ],
-          "glass" : false,
-          "image-name" : "waveform.svg",
-          "name" : "Audio Waveform"
-        }
-      ],
-      "name" : "Music",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.30
-      },
-      "translucency" : {
-        "enabled" : false,
-        "value" : 0
+      "value": {
+        "solid": "srgb:0.979,0.964,0.949,1.000"
       }
     },
     {
-      "layers" : [
-        {
-          "blend-mode" : "normal",
-          "fill-specializations" : [
-            {
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.93500,1.00000,0.98200,1.00000",
-                  "display-p3:0.71000,0.94000,0.90500,1.00000"
-                ],
-                "orientation" : {
-                  "start" : {
-                    "x" : 0.26,
-                    "y" : 0.18
-                  },
-                  "stop" : {
-                    "x" : 0.74,
-                    "y" : 0.88
-                  }
-                }
-              }
-            },
-            {
-              "appearance" : "dark",
-              "value" : {
-                "linear-gradient" : [
-                  "display-p3:0.88500,0.98500,1.00000,1.00000",
-                  "display-p3:0.55000,0.86000,0.83500,1.00000"
-                ],
-                "orientation" : {
-                  "start" : {
-                    "x" : 0.28,
-                    "y" : 0.16
-                  },
-                  "stop" : {
-                    "x" : 0.72,
-                    "y" : 0.90
-                  }
-                }
-              }
-            },
-            {
-              "appearance" : "tinted",
-              "value" : {
-                "solid" : "display-p3:1.00000,1.00000,1.00000,1.00000"
-              }
-            }
-          ],
-          "glass" : true,
-          "image-name" : "rain-drop.svg",
-          "name" : "Rain Drop",
-          "opacity" : 0.96
-        }
-      ],
-      "name" : "Petrichor Drop",
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.42
-      },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.22
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.125,0.135,0.180,1.000"
       }
     }
   ],
-  "supported-platforms" : {
-    "squares" : [
+  "groups": [
+    {
+      "name": "Expression",
+      "layers": [
+        {
+          "image-name": "face.svg",
+          "name": "Face",
+          "glass": false
+        },
+        {
+          "image-name": "cheeks.svg",
+          "name": "Cheeks",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:.873,.847,.869,1.000",
+                  "srgb:.653,.610,.699,1.000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:.96,.96,.96,1.000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.13
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Headphones",
+      "layers": [
+        {
+          "image-name": "headphones.svg",
+          "name": "Headphones",
+          "glass": true,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:.325,.651,.653,1.000",
+                  "srgb:.130,.408,.444,1.000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:.26,.26,.26,1.000"
+              }
+            }
+          ]
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.22
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
+    {
+      "name": "Bunny",
+      "layers": [
+        {
+          "image-name": "head.svg",
+          "name": "Head",
+          "glass": false,
+          "fill-specializations": [
+            {
+              "appearance": "dark",
+              "value": {
+                "linear-gradient": [
+                  "srgb:.772,.740,.837,1.000",
+                  "srgb:.560,.528,.644,1.000"
+                ],
+                "orientation": {
+                  "start": {
+                    "x": 0.5,
+                    "y": 0
+                  },
+                  "stop": {
+                    "x": 0.5,
+                    "y": 1
+                  }
+                }
+              }
+            },
+            {
+              "appearance": "tinted",
+              "value": {
+                "solid": "srgb:.70,.70,.70,1.000"
+              }
+            }
+          ]
+        },
+        {
+          "image-name": "ears.svg",
+          "name": "Ears",
+          "glass": false
+        }
+      ],
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.12
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": [
       "macOS"
     ]
   }

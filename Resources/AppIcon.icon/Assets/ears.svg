@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E6DEEA"/>
+      <stop offset="1" stop-color="#BEB4CD"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F1CBCF"/>
+      <stop offset="1" stop-color="#DDA3AA"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#E6DEEA"/>
+      <stop offset="1" stop-color="#C1B6CF"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fur)" d="M211 503C189 408 167 283 198 168C220 87 263 48 315 48C389 48 429 146 434 277L436 432Z"/>
+  <path fill="url(#pink)" d="M254 466C237 369 223 276 246 188C257 146 279 112 310 112C358 112 377 203 376 313L376 409Z"/>
+  <path fill="url(#fur)" d="M531 449C548 324 579 213 654 166L747 173L818 295C756 337 704 415 675 493Z"/>
+  <path fill="url(#pink)" d="M586 427C604 313 646 217 697 218C748 218 766 259 787 309C741 349 694 421 668 460Z"/>
+  <path fill="url(#fold)" d="M654 166C721 122 797 149 869 199C938 247 996 320 975 368C956 413 898 402 847 359C788 311 769 226 699 218C677 216 654 232 635 257Q633 199 654 166Z"/>
+</svg>

@@ -1,18 +1,69 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="petrichor" x1="0.22" y1="0.12" x2="0.78" y2="0.92">
-      <stop offset="0" stop-color="#145A78"/>
-      <stop offset="1" stop-color="#11947D"/>
+    <clipPath id="tile"><rect width="1024" height="1024" rx="226"/></clipPath>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFCF8"/>
+      <stop offset="1" stop-color="#ECE5E3"/>
+    </linearGradient>
+    <linearGradient id="fur" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E6DEEA"/>
+      <stop offset="1" stop-color="#BEB4CD"/>
+    </linearGradient>
+    <linearGradient id="pink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F1CBCF"/>
+      <stop offset="1" stop-color="#DDA3AA"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="0.55" y2="1">
+      <stop offset="0" stop-color="#E6DEEA"/>
+      <stop offset="1" stop-color="#C1B6CF"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#31676B"/>
+      <stop offset="1" stop-color="#123E47"/>
+    </linearGradient>
+    <linearGradient id="pads" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#356C70"/>
+      <stop offset="1" stop-color="#103D46"/>
+    </linearGradient>
+    <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFF9F3"/>
+      <stop offset="1" stop-color="#E8DFDA"/>
+    </linearGradient>
+    <linearGradient id="rose" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#CE858B"/>
+      <stop offset="1" stop-color="#A85B68"/>
+    </linearGradient>
+    <linearGradient id="pearl" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFBF7"/>
+      <stop offset="1" stop-color="#E9DFD9"/>
     </linearGradient>
   </defs>
-  <path
-    fill="url(#petrichor)"
-    d="M512 144C452 233 252 444 252 620C252 764 368 880 512 880C656 880 772 764 772 620C772 444 572 233 512 144Z"
-  />
-  <g fill="#F1FFFB">
-    <path d="M368 568C368 550.327 382.327 536 400 536C417.673 536 432 550.327 432 568V688C432 705.673 417.673 720 400 720C382.327 720 368 705.673 368 688V568Z"/>
-    <path d="M480 422C480 404.327 494.327 390 512 390C529.673 390 544 404.327 544 422V734C544 751.673 529.673 766 512 766C494.327 766 480 751.673 480 734V422Z"/>
-    <path d="M592 520C592 502.327 606.327 488 624 488C641.673 488 656 502.327 656 520V676C656 693.673 641.673 708 624 708C606.327 708 592 693.673 592 676V520Z"/>
+  <rect width="1024" height="1024" rx="226" fill="url(#paper)"/>
+  <g clip-path="url(#tile)">
+    <g id="ears">
+      <path fill="url(#fur)" d="M211 503C189 408 167 283 198 168C220 87 263 48 315 48C389 48 429 146 434 277L436 432Z"/>
+      <path fill="url(#pink)" d="M254 466C237 369 223 276 246 188C257 146 279 112 310 112C358 112 377 203 376 313L376 409Z"/>
+      <path fill="url(#fur)" d="M531 449C548 324 579 213 654 166L747 173L818 295C756 337 704 415 675 493Z"/>
+      <path fill="url(#pink)" d="M586 427C604 313 646 217 697 218C748 218 766 259 787 309C741 349 694 421 668 460Z"/>
+      <path fill="url(#fold)" d="M654 166C721 122 797 149 869 199C938 247 996 320 975 368C956 413 898 402 847 359C788 311 769 226 699 218C677 216 654 232 635 257Q633 199 654 166Z"/>
+    </g>
+    <g id="head">
+      <path fill="url(#fur)" d="M24 903C43 607 218 362 512 362C806 362 981 607 1000 903V1024H24Z"/>
+    </g>
+    <g id="headphones">
+      <path fill="url(#teal)" d="M24 563C87 356 284 229 512 229C740 229 937 356 1000 563L951 577C893 397 723 276 512 276C301 276 131 397 73 577Z"/>
+      <path fill="url(#pads)" d="M0 539C23 512 49 496 84 505C148 521 165 630 150 754L0 891Z"/>
+      <path fill="url(#pads)" d="M1024 539C1001 512 975 496 940 505C876 521 859 630 874 754L1024 891Z"/>
+    </g>
+    <g id="cheeks">
+      <path fill="url(#cream)" d="M0 813C49 724 174 643 312 643C391 643 461 674 512 710C563 674 633 643 712 643C850 643 975 724 1024 813V1024H0Z"/>
+      <path fill="url(#pearl)" d="M0 813C49 724 174 643 312 643C391 643 461 674 512 710C557 793 557 932 512 1024H0Z"/>
+    </g>
+    <g id="face">
+      <circle fill="#2E2832" cx="397" cy="615" r="20"/>
+      <circle fill="#2E2832" cx="627" cy="615" r="20"/>
+      <path fill="url(#rose)" d="M482 689Q512 683 542 689C550 691 552 697 546 705L521 731Q512 741 503 731L478 705C472 697 474 691 482 689Z"/>
+    </g>
   </g>
 </svg>
