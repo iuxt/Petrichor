@@ -26,7 +26,7 @@ hugo --source website --gc --minify --panicOnWarning
 - `assets/css/main.css`：响应式样式，含键盘焦点和减少动态效果支持。
 - `layouts/partials/screenshot.html`：使用 Hugo 自动生成响应式 WebP 截图。
 
-通过 Hugo module mounts 直接复用仓库的 `docs/images/` 和 `Resources/Brand/`，无需复制素材；因此请在完整仓库中构建。网站内容与 macOS 应用本地化独立维护。
+通过 Hugo module mounts 直接复用仓库的 `docs/images/` 和 `Resources/Assets.xcassets/DefaultAppIcon.imageset/`，无需复制素材；因此请在完整仓库中构建。网站内容与 macOS 应用本地化独立维护。
 
 ## GitHub Pages
 
