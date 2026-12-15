@@ -10,7 +10,7 @@ sed -n '/^enum Icons {/,/^}/p' Utilities/Constants.swift > "$test_dir/Icons.swif
     echo 'import Foundation'
     sed -n '/^protocol SidebarItem:/,/^}/p; /^struct LibrarySidebarItem:/,/^}/p' Views/Components/Sidebar/SidebarProtocol.swift
     echo 'extension Selection {'
-    sed -n '/    private func handleItemSelection(/,/^    }/p; /    private func applyPendingFilter(/,/^    }/p; /    private func updateFilteredItems(/,/^    }/p' Views/Library/LibrarySidebarView.swift | sed 's/private func/func/'
+    sed -n '/    private func handleItemSelection(/,/^    }/p; /    private func applyPendingFilter(/,/^    }/p' Views/Library/LibrarySidebarView.swift | sed 's/private func/func/'
     echo '}'
     echo 'extension ToolbarSearch {'
     sed -n '/    private func handleGlobalSearchChange(/,/^    }/p; /    private func selectAllLibrarySearchResults(/,/^    }/p' Views/Main/ContentView.swift | sed 's/private func/func/'
@@ -36,16 +36,17 @@ struct Track: Hashable {
 final class Selection {
     struct Library {
         var globalSearchText = ""
-        var searchResults: [Track] = []
-        var albums: [LibraryFilterItem] = []
-        func getLibraryFilterItems(for type: LibraryFilterType) -> [LibraryFilterItem] { albums }
+        var rows: [LibraryFilterItem] = []
+        func getLibraryFilterItems(for type: LibraryFilterType) -> [LibraryFilterItem] {
+            rows.filter { $0.filterType == type }
+        }
     }
     var libraryManager = Library()
     var selectedFilterType: LibraryFilterType = .albums
     var selectedFilterItem: LibraryFilterItem?
     var selectedSidebarItem: LibrarySidebarItem?
     var pendingFilter: LibraryFilterRequest?
-    var pendingAlbumScrollID: UUID?
+    var pendingScrollID: UUID?
     var searchText = ""
     var filteredItems: [LibraryFilterItem] = []
     var cachedRows: [LibraryFilterItem] = []
@@ -101,7 +102,7 @@ precondition(selection.selectedFilterItem?.isAllItem == true)
 print("Same-title album selection and ranked track membership passed")
 
 // Go to an album from an unrelated search. Cached rows can have different UUIDs.
-selection.libraryManager.albums = items
+selection.libraryManager.rows = items
 selection.cachedRows = items.map {
     LibraryFilterItem(name: $0.name, count: $0.count, filterType: .albums, albumId: $0.albumId, albumArtist: $0.albumArtist)
 }
@@ -114,8 +115,32 @@ precondition(selection.pendingFilter == nil)
 precondition(selection.libraryManager.globalSearchText.isEmpty && selection.searchText.isEmpty)
 precondition(selection.filteredItems == items)
 precondition(selection.selectedFilterItem?.albumId == 20)
-precondition(selection.selectedSidebarItem?.id == target.id && selection.pendingAlbumScrollID == target.id)
+precondition(selection.selectedSidebarItem?.id == target.id && selection.pendingScrollID == target.id)
 print("Go to album selects the exact release in the full sidebar without searching")
+
+let song = Track(id: 7, album: "精选", artist: "林忆莲", year: "1997", genre: "Pop")
+precondition(LibraryFilterType.albumArtists.getValue(from: song) == "林忆莲")
+precondition(LibraryFilterType.albumArtists.getValue(from: tracks[1]) == "甲")
+precondition(LibraryFilterType.albumArtists.getValue(from: Track(id: 8, album: "", artist: "Unknown Artist")).isEmpty)
+for type in LibraryFilterType.allCases where type != .albums {
+    let value = type.getValue(from: song)
+    for name in Set([value.isEmpty ? type.unknownPlaceholder : value, type.unknownPlaceholder]) {
+        let sidebar = Selection()
+        sidebar.selectedFilterType = type
+        let target = LibraryFilterItem(name: name, count: 1, filterType: type)
+        let other = LibraryFilterItem(name: "Other", count: 2, filterType: type)
+        sidebar.libraryManager.rows = [other, target]
+        sidebar.libraryManager.globalSearchText = "其他歌曲"
+        sidebar.searchText = "Other"
+        sidebar.pendingFilter = LibraryFilterRequest(filterType: type, value: name)
+        sidebar.applyPendingFilter()
+        precondition(sidebar.libraryManager.globalSearchText.isEmpty && sidebar.searchText.isEmpty)
+        precondition(sidebar.filteredItems == [other, target])
+        precondition(sidebar.selectedFilterItem == target && sidebar.selectedSidebarItem?.id == target.id)
+        precondition(sidebar.pendingScrollID == target.id && sidebar.pendingFilter == nil)
+    }
+}
+print("Go to keeps the full sidebar and selects the requested row for every library category")
 
 let toolbarSearch = ToolbarSearch()
 toolbarSearch.handleGlobalSearchChange("林忆莲")
@@ -166,4 +191,26 @@ for hide_duplicates in (False, True):
         ("同名专辑", 2, 2, "乙")
     ]
 print("Album sidebar membership, artists and visible counts passed")
+
+condition = source.split('static let unknownAlbumArtistCondition = """', 1)[1].split('"""', 1)[0]
+method = source.split("func getAlbumArtistFilterItems()", 1)[1]
+query = method.split('let sql = """', 1)[1].split('"""', 1)[0].replace(r'\(Self.unknownAlbumArtistCondition)', condition)
+db.executescript("""
+    ALTER TABLE tracks ADD COLUMN artist TEXT;
+    ALTER TABLE tracks ADD COLUMN album_artist TEXT;
+    ALTER TABLE artists ADD COLUMN sort_name TEXT;
+    CREATE TABLE track_artists(track_id INTEGER, artist_id INTEGER, role TEXT);
+    UPDATE tracks SET artist = '甲' WHERE id = 1;
+    UPDATE tracks SET album_artist = '乙' WHERE id = 3;
+    UPDATE tracks SET album_artist = '', artist = 'Unknown Artist' WHERE id = 4;
+    UPDATE tracks SET album_artist = 'Unknown Album Artist' WHERE id = 5;
+    INSERT INTO track_artists VALUES (1,1,'album_artist'),(3,2,'album_artist');
+""")
+for hide_duplicates in (False, True):
+    clause = "AND t.is_duplicate = 0" if hide_duplicates else ""
+    rows = db.execute(query.replace(r'\(duplicateClause)', clause)).fetchall()
+    ids = db.execute(f"SELECT id FROM tracks t WHERE {condition} {clause} ORDER BY id").fetchall()
+    assert ids == ([(4,), (5,)] if hide_duplicates else [(2,), (4,), (5,)])
+    assert {name: count for name, _, count in rows} == {"甲": 1, "乙": 1, "Unknown Album Artist": len(ids)}
+print("Missing album artists respect the artist fallback and duplicate visibility")
 PY

@@ -9,7 +9,7 @@ struct LibrarySidebarView: View {
     @Binding var selectedSidebarItem: LibrarySidebarItem?
 
     @State private var searchText = ""
-    @State private var pendingAlbumScrollID: UUID?
+    @State private var pendingScrollID: UUID?
     @State private var sortAscending = true
     @State private var sortCache: SortCache?
 
@@ -44,10 +44,10 @@ struct LibrarySidebarView: View {
                         createContextMenuItems(for: item)
                     }
                 )
-                .onChange(of: pendingAlbumScrollID) { _, id in
+                .onChange(of: pendingScrollID) { _, id in
                     guard let id else { return }
                     proxy.scrollTo(id, anchor: .center)
-                    pendingAlbumScrollID = nil
+                    pendingScrollID = nil
                 }
             }
         }
@@ -137,18 +137,15 @@ struct LibrarySidebarView: View {
     private func applyPendingFilter() {
         guard let request = pendingFilter, request.filterType == selectedFilterType else { return }
         pendingFilter = nil
-        let items = libraryManager.getLibraryFilterItems(for: request.filterType)
-        guard let item = items.first(where: request.matches) else { return }
+        // Match the displayed rows because the sort cache can reuse different UUIDs.
+        let rows = sortItemsWithUnknownLast(libraryManager.getLibraryFilterItems(for: request.filterType))
+        guard let row = rows.first(where: request.matches) else { return }
         libraryManager.globalSearchText = ""
-        searchText = request.filterType == .albums ? "" : item.name
-        updateFilteredItems()
-        // The sort cache can reuse rows with different UUIDs from the manager's items.
-        let row = filteredItems.first(where: request.matches) ?? item
+        searchText = ""
+        filteredItems = rows
         selectedFilterItem = row
         selectedSidebarItem = LibrarySidebarItem(filterItem: row)
-        if request.filterType == .albums {
-            pendingAlbumScrollID = row.id
-        }
+        pendingScrollID = row.id
     }
 
     private func selectAllSearchResults() {

@@ -9,6 +9,12 @@ import Foundation
 import GRDB
 
 extension DatabaseManager {
+    // Keep the sidebar count and track list consistent with the track-artist fallback.
+    static let unknownAlbumArtistCondition = """
+        (album_artist = 'Unknown Album Artist' OR
+         ((album_artist IS NULL OR album_artist = '') AND (artist IS NULL OR artist = '' OR artist = 'Unknown Artist')))
+        """
+
     // MARK: - Helper Methods
     
     private func rowToFilterItem(_ row: Row, filterType: LibraryFilterType) -> LibraryFilterItem {
@@ -233,7 +239,7 @@ extension DatabaseManager {
                         'Unknown Album Artist' as sort_name,
                         COUNT(*) as track_count
                     FROM tracks t
-                    WHERE t.album_artist = 'Unknown Album Artist' \(duplicateClause)
+                    WHERE \(Self.unknownAlbumArtistCondition) \(duplicateClause)
                     HAVING COUNT(*) > 0
                     
                     ORDER BY sort_name COLLATE NOCASE

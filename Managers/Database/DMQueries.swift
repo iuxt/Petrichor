@@ -234,7 +234,7 @@ extension DatabaseManager {
                                 .fetchAll(db)
                         case .albumArtists:
                             tracks = try Track.lightweightRequest()
-                                .filter(Track.Columns.albumArtist == value)
+                                .filter(sql: Self.unknownAlbumArtistCondition)
                                 .fetchAll(db)
                         case .composers:
                             tracks = try Track.lightweightRequest()

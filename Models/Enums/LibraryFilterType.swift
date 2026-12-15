@@ -167,11 +167,17 @@ enum LibraryFilterType: String, CaseIterable {
 
     // MARK: - Methods
 
+    static func resolvedAlbumArtist(albumArtist: String?, artist: String) -> String? {
+        if let albumArtist, !albumArtist.isEmpty { return albumArtist }
+        guard !artist.isEmpty, artist != artists.unknownPlaceholder else { return nil }
+        return artist
+    }
+
     func getValue(from track: Track) -> String {
         switch self {
         case .artists: return track.artist
         case .albums: return track.album
-        case .albumArtists: return track.albumArtist ?? ""
+        case .albumArtists: return Self.resolvedAlbumArtist(albumArtist: track.albumArtist, artist: track.artist) ?? ""
         case .composers: return track.composer
         case .genres: return track.genre
         case .decades:
