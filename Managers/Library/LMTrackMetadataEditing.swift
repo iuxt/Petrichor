@@ -19,6 +19,7 @@ extension LibraryManager {
         updateSearchResults()
         refreshLibraryCategories()
         refreshEntities(notify: false)
+        await entityLoadTask?.value
         NotificationCenter.default.post(name: .libraryDataDidChange, object: nil)
     }
 

@@ -9,6 +9,7 @@ struct LibrarySidebarView: View {
     @Binding var selectedSidebarItem: LibrarySidebarItem?
 
     @State private var searchText = ""
+    @State private var pendingAlbumScrollID: UUID?
     @State private var sortAscending = true
     @State private var sortCache: SortCache?
 
@@ -27,21 +28,28 @@ struct LibrarySidebarView: View {
             Divider()
 
             // Sidebar content
-            SidebarView(
-                filterItems: filteredItems,
-                filterType: selectedFilterType,
-                totalTracksCount: libraryManager.globalSearchText.isEmpty ?
-                    libraryManager.totalTrackCount :
-                    libraryManager.searchResults.count,
-                selectedItem: $selectedSidebarItem,
-                showAllItem: !libraryManager.globalSearchText.isEmpty,
-                onItemTap: { item in
-                    handleItemSelection(item)
-                },
-                contextMenuItems: { item in
-                    createContextMenuItems(for: item)
+            ScrollViewReader { proxy in
+                SidebarView(
+                    filterItems: filteredItems,
+                    filterType: selectedFilterType,
+                    totalTracksCount: libraryManager.globalSearchText.isEmpty ?
+                        libraryManager.totalTrackCount :
+                        libraryManager.searchResults.count,
+                    selectedItem: $selectedSidebarItem,
+                    showAllItem: !libraryManager.globalSearchText.isEmpty,
+                    onItemTap: { item in
+                        handleItemSelection(item)
+                    },
+                    contextMenuItems: { item in
+                        createContextMenuItems(for: item)
+                    }
+                )
+                .onChange(of: pendingAlbumScrollID) { _, id in
+                    guard let id else { return }
+                    proxy.scrollTo(id, anchor: .center)
+                    pendingAlbumScrollID = nil
                 }
-            )
+            }
         }
         .onAppear {
             // First update the filtered items
@@ -132,10 +140,15 @@ struct LibrarySidebarView: View {
         let items = libraryManager.getLibraryFilterItems(for: request.filterType)
         guard let item = items.first(where: request.matches) else { return }
         libraryManager.globalSearchText = ""
-        searchText = item.name
-        selectedFilterItem = item
-        selectedSidebarItem = LibrarySidebarItem(filterItem: item)
+        searchText = request.filterType == .albums ? "" : item.name
         updateFilteredItems()
+        // The sort cache can reuse rows with different UUIDs from the manager's items.
+        let row = filteredItems.first(where: request.matches) ?? item
+        selectedFilterItem = row
+        selectedSidebarItem = LibrarySidebarItem(filterItem: row)
+        if request.filterType == .albums {
+            pendingAlbumScrollID = row.id
+        }
     }
 
     private func selectAllSearchResults() {

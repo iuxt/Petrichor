@@ -14,7 +14,7 @@ class DatabaseManager: ObservableObject {
     @Published var isScanning: Bool = false
     @Published var scanStatusMessage: String = ""
 
-    let dbQueue: DatabaseQueue
+    let dbQueue: DatabasePool
     private let dbPath: String
     private var lastStatusUpdateTime: Date = .distantPast
     private let statusUpdateInterval: TimeInterval = 0.5
@@ -41,29 +41,38 @@ class DatabaseManager: ObservableObject {
         let dbFilename = bundleID.hasSuffix(".debug") ? "petrichor-debug.db" : "petrichor.db"
         dbPath = appDirectory.appendingPathComponent(dbFilename).path
 
-        // Configure database before creating the queue
-        var config = Configuration()
-        config.prepareDatabase { db in
-            // Set journal mode to WAL
-            try db.execute(sql: "PRAGMA journal_mode = WAL")
-            // Enable synchronous mode for better durability
-            try db.execute(sql: "PRAGMA synchronous = NORMAL")
-            // Set a reasonable busy timeout
-            try db.execute(sql: "PRAGMA busy_timeout = 5000")
-        }
-
-        // Initialize database queue with configuration
-        dbQueue = try DatabaseQueue(path: dbPath, configuration: config)
+        dbQueue = try Self.makePool(path: dbPath)
 
         // Use migration system for both new and existing databases
         try DatabaseMigrator.migrate(dbQueue)
+    }
+
+    static func makePool(path: String) throws -> DatabasePool {
+        // GRDB enables WAL for the single writer. Readers see committed snapshots.
+        var config = Configuration()
+        config.busyMode = .timeout(5)
+        config.prepareDatabase { db in
+            guard !db.configuration.readonly else { return }
+            try db.execute(sql: "PRAGMA synchronous = NORMAL")
+            // Only bulk SQL writes (migration and album merges) bypass model encoding.
+            db.add(function: DatabaseFunction("petrichor_duplicate_key", argumentCount: 5, pure: true) { args in
+                FullTrack.makeDuplicateKey(
+                    title: String.fromDatabaseValue(args[0]) ?? "",
+                    artist: String.fromDatabaseValue(args[1]) ?? "",
+                    album: String.fromDatabaseValue(args[2]) ?? "",
+                    year: String.fromDatabaseValue(args[3]) ?? "",
+                    duration: Double.fromDatabaseValue(args[4]) ?? 0
+                )
+            })
+        }
+        return try DatabasePool(path: path, configuration: config)
     }
 
     // MARK: - Database Maintenance
 
     func checkpoint() {
         do {
-            try dbQueue.writeWithoutTransaction { db in
+            try dbQueue.barrierWriteWithoutTransaction { db in
                 try db.execute(sql: "PRAGMA wal_checkpoint(TRUNCATE)")
             }
             Logger.info("WAL checkpoint completed")
@@ -127,7 +136,7 @@ class DatabaseManager: ObservableObject {
     
     /// Vacuum the database to reclaim space
     func vacuumDatabase() async throws {
-        try await dbQueue.writeWithoutTransaction { db in
+        try await dbQueue.barrierWriteWithoutTransaction { db in
             try db.execute(sql: "VACUUM")
         }
         Logger.info("Database vacuum completed")
@@ -138,6 +147,7 @@ class DatabaseManager: ObservableObject {
         try await dbQueue.writeWithoutTransaction { db in
             try db.execute(sql: "ANALYZE")
         }
+        dbQueue.invalidateReadOnlyConnections()
         Logger.info("Database analyze completed")
     }
 }

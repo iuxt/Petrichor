@@ -90,11 +90,27 @@ enum DatabaseMigrator {
             try DatabaseManager.rebuildFTSSearchIndex(in: db)
         }
 
+        migrator.registerMigration("v21_library_lookup_indices") { db in
+            // New databases already have the column and the current indices.
+            guard try !db.columns(in: "tracks").contains(where: { $0.name == "duplicate_key" }) else { return }
+            try db.alter(table: "tracks") { t in t.add(column: "duplicate_key", .text) }
+            try db.execute(sql: """
+                UPDATE tracks SET duplicate_key = petrichor_duplicate_key(title, artist, album, year, duration);
+                INSERT OR IGNORE INTO background_migrations(identifier)
+                    SELECT 'v21_repair_hidden_copies'
+                    WHERE EXISTS (SELECT 1 FROM tracks WHERE is_duplicate = 1 AND primary_track_id IS NULL);
+                """)
+            // Replace the old role-first index and the single-column prefix.
+            try db.execute(sql: "DROP INDEX IF EXISTS idx_album_artists_primary")
+            try db.execute(sql: "DROP INDEX IF EXISTS idx_tracks_folder_id")
+            try DatabaseManager.createLibraryLookupIndices(in: db)
+        }
+
         return migrator
     }
 
     /// Apply all pending migrations to the database
-    static func migrate(_ dbQueue: DatabaseQueue) throws {
+    static func migrate(_ dbQueue: any DatabaseWriter) throws {
         let migrator = setupMigrator()
         try migrator.migrate(dbQueue)
 
@@ -102,11 +118,11 @@ enum DatabaseMigrator {
     }
 
     /// Check if there are unapplied migrations
-    static func hasUnappliedMigrations(_ dbQueue: DatabaseQueue) -> Bool {
+    static func hasUnappliedMigrations(_ dbQueue: any DatabaseWriter) -> Bool {
         do {
             let migrator = setupMigrator()
             return try dbQueue.read { db in
-                try migrator.hasBeenSuperseded(db)
+                try !migrator.hasCompletedMigrations(db)
             }
         } catch {
             Logger.error("Failed to check migration status: \(error)")
@@ -115,9 +131,8 @@ enum DatabaseMigrator {
     }
 
     /// Get list of applied migrations
-    static func appliedMigrations(_ dbQueue: DatabaseQueue) -> [String] {
-        // Return empty array for now - can be implemented if needed
-        []
+    static func appliedMigrations(_ dbQueue: any DatabaseWriter) -> [String] {
+        (try? dbQueue.read { try setupMigrator().appliedMigrations($0) }) ?? []
     }
 }
 

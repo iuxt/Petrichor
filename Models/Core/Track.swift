@@ -196,6 +196,7 @@ struct Track: Identifiable, Equatable, Hashable, FetchableRecord, PersistableRec
         container[Columns.genre] = genre
         container[Columns.year] = year
         container[Columns.duration] = duration
+        container["duplicate_key"] = duplicateKey
         container[Columns.format] = format
         container[Columns.lossless] = lossless
         container[Columns.dateAdded] = dateAdded ?? Date()
@@ -303,16 +304,7 @@ extension Track {
 extension Track {
     /// Generate a key for duplicate detection
     var duplicateKey: String {
-        let normalizedTitle = title.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedArtist = artist.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedAlbum = album.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedYear = year.trimmingCharacters(in: .whitespacesAndNewlines)
-        
-        // Round duration to nearest 2 seconds to handle slight variations
-        let safeDuration = HelperUtils.sanitizedDuration(duration)
-        let roundedDuration = Int((safeDuration / 2.0).rounded()) * 2
-        
-        return "\(normalizedTitle)|\(normalizedArtist)|\(normalizedAlbum)|\(normalizedYear)|\(roundedDuration)"
+        FullTrack.makeDuplicateKey(title: title, artist: artist, album: album, year: year, duration: duration)
     }
 }
 // MARK: - Full Track Loading
@@ -332,7 +324,7 @@ extension Track {
     /// Async version for fetching FullTrack
     /// - Parameter dbQueue: Database queue
     /// - Returns: FullTrack with all metadata, or nil if not found
-    func fullTrack(using dbQueue: DatabaseQueue) async throws -> FullTrack? {
+    func fullTrack(using dbQueue: any DatabaseReader) async throws -> FullTrack? {
         guard let trackId = trackId else { return nil }
 
         return try await dbQueue.read { db in

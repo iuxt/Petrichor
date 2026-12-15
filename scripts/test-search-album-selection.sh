@@ -10,7 +10,7 @@ sed -n '/^enum Icons {/,/^}/p' Utilities/Constants.swift > "$test_dir/Icons.swif
     echo 'import Foundation'
     sed -n '/^protocol SidebarItem:/,/^}/p; /^struct LibrarySidebarItem:/,/^}/p' Views/Components/Sidebar/SidebarProtocol.swift
     echo 'extension Selection {'
-    sed -n '/    private func handleItemSelection(/,/^    }/p' Views/Library/LibrarySidebarView.swift | sed 's/private func/func/'
+    sed -n '/    private func handleItemSelection(/,/^    }/p; /    private func applyPendingFilter(/,/^    }/p; /    private func updateFilteredItems(/,/^    }/p' Views/Library/LibrarySidebarView.swift | sed 's/private func/func/'
     echo '}'
     echo 'extension ToolbarSearch {'
     sed -n '/    private func handleGlobalSearchChange(/,/^    }/p; /    private func selectAllLibrarySearchResults(/,/^    }/p' Views/Main/ContentView.swift | sed 's/private func/func/'
@@ -34,7 +34,24 @@ struct Track: Hashable {
     var year = "", genre = "", composer = ""
 }
 final class Selection {
+    struct Library {
+        var globalSearchText = ""
+        var searchResults: [Track] = []
+        var albums: [LibraryFilterItem] = []
+        func getLibraryFilterItems(for type: LibraryFilterType) -> [LibraryFilterItem] { albums }
+    }
+    var libraryManager = Library()
+    var selectedFilterType: LibraryFilterType = .albums
     var selectedFilterItem: LibraryFilterItem?
+    var selectedSidebarItem: LibrarySidebarItem?
+    var pendingFilter: LibraryFilterRequest?
+    var pendingAlbumScrollID: UUID?
+    var searchText = ""
+    var filteredItems: [LibraryFilterItem] = []
+    var cachedRows: [LibraryFilterItem] = []
+    func sortItemsWithUnknownLast(_ items: [LibraryFilterItem]) -> [LibraryFilterItem] {
+        cachedRows == items ? cachedRows : items
+    }
     func selectAllSearchResults() { selectedFilterItem = .allItem(for: .albums, totalCount: 6) }
 }
 struct Animation { static func easeInOut(duration: Double) -> Self { Self() } }
@@ -82,6 +99,23 @@ for item in items where item.albumId == nil {
 selection.handleItemSelection(LibrarySidebarItem(allItemFor: .albums, count: tracks.count))
 precondition(selection.selectedFilterItem?.isAllItem == true)
 print("Same-title album selection and ranked track membership passed")
+
+// Go to an album from an unrelated search. Cached rows can have different UUIDs.
+selection.libraryManager.albums = items
+selection.cachedRows = items.map {
+    LibraryFilterItem(name: $0.name, count: $0.count, filterType: .albums, albumId: $0.albumId, albumArtist: $0.albumArtist)
+}
+selection.libraryManager.globalSearchText = "其他歌曲"
+selection.searchText = "其他专辑"
+selection.pendingFilter = LibraryFilterRequest(filterType: .albums, value: "同名专辑", albumId: 20)
+selection.applyPendingFilter()
+let target = selection.cachedRows.first { $0.albumId == 20 }!
+precondition(selection.pendingFilter == nil)
+precondition(selection.libraryManager.globalSearchText.isEmpty && selection.searchText.isEmpty)
+precondition(selection.filteredItems == items)
+precondition(selection.selectedFilterItem?.albumId == 20)
+precondition(selection.selectedSidebarItem?.id == target.id && selection.pendingAlbumScrollID == target.id)
+print("Go to album selects the exact release in the full sidebar without searching")
 
 let toolbarSearch = ToolbarSearch()
 toolbarSearch.handleGlobalSearchChange("林忆莲")

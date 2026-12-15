@@ -29,8 +29,8 @@ struct Playlist {
 }
 
 final class DatabaseManager {
-    func findTrackByPath(_ path: String) async -> Track? {
-        nil
+    func matchPlaylistPaths(_ entries: [[String]]) async -> [Int: Track] {
+        [:]
     }
 }
 

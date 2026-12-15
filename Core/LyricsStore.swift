@@ -95,7 +95,7 @@ final class LyricsStore {
 
     func lyrics(
         for track: Track,
-        using dbQueue: DatabaseQueue,
+        using dbQueue: any DatabaseReader,
         forceReload: Bool = false
     ) async throws -> Lyrics {
         let selection = currentSelection

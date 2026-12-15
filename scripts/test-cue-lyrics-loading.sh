@@ -7,7 +7,8 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 sed '/^import GRDB$/d' "$ROOT_DIR/Core/LyricsLoader.swift" > "$TMP_DIR/LyricsLoader.swift"
 cat > "$TMP_DIR/Harness.swift" <<'SWIFT'
 import Foundation
-struct DatabaseQueue {}
+protocol DatabaseReader {}
+struct DatabaseQueue: DatabaseReader {}
 struct ExtendedMetadata { var lyrics: String? }
 struct FullTrack { var extendedMetadata: ExtendedMetadata? }
 struct Track {
@@ -15,7 +16,7 @@ struct Track {
     let cueSegment: CueTrackSegment?
     var embedded: String? = nil
     var lyricsFileTarget: LyricsFileTarget { LyricsFileTarget(audioURL: url, cueSheetURL: cueSegment?.sheetURL, cueTrackNumber: cueSegment?.number) }
-    func fullTrack(using db: DatabaseQueue) async throws -> FullTrack? { FullTrack(extendedMetadata: ExtendedMetadata(lyrics: embedded)) }
+    func fullTrack(using db: any DatabaseReader) async throws -> FullTrack? { FullTrack(extendedMetadata: ExtendedMetadata(lyrics: embedded)) }
 }
 extension String { init(appLocalized key: String) { self = key } }
 @main struct Harness {

@@ -227,6 +227,7 @@ struct FullTrack: Identifiable, Equatable, Hashable, FetchableRecord, Persistabl
         container[Columns.genre] = genre
         container[Columns.year] = year
         container[Columns.duration] = duration
+        container["duplicate_key"] = duplicateKey
         container[Columns.format] = format
         container[Columns.dateAdded] = dateAdded ?? Date()
         container[Columns.trackArtworkData] = trackArtworkData
@@ -269,6 +270,27 @@ struct FullTrack: Identifiable, Equatable, Hashable, FetchableRecord, Persistabl
         trackId = inserted.rowID
     }
     
+    // MARK: - Duplicate Detection
+
+    /// Generate a normalized key for duplicate detection
+    var duplicateKey: String {
+        Self.makeDuplicateKey(title: title, artist: artist, album: album, year: year, duration: duration)
+    }
+
+    static func makeDuplicateKey(title: String, artist: String, album: String, year: String, duration: Double) -> String {
+        let normalizedTitle = title.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedArtist = artist.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedAlbum = album.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedYear = year.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        // Round duration to nearest 2 seconds to handle slight variations
+        let safeDuration = HelperUtils.sanitizedDuration(duration)
+        let roundedDuration = Int((safeDuration / 2.0).rounded()) * 2
+
+        // SQLite BINARY comparisons must match Swift String's canonical equivalence.
+        return "\(normalizedTitle)|\(normalizedArtist)|\(normalizedAlbum)|\(normalizedYear)|\(roundedDuration)".precomposedStringWithCanonicalMapping
+    }
+
     // MARK: - Associations
     
     static let folder = belongsTo(Folder.self)
@@ -287,22 +309,6 @@ struct FullTrack: Identifiable, Equatable, Hashable, FetchableRecord, Persistabl
     
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
-    }
-    
-    // MARK: - Duplicate Detection
-    
-    /// Generate a normalized key for duplicate detection
-    var duplicateKey: String {
-        let normalizedTitle = title.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedArtist = artist.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedAlbum = album.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
-        let normalizedYear = year.trimmingCharacters(in: .whitespacesAndNewlines)
-        
-        // Round duration to nearest 2 seconds to handle slight variations
-        let safeDuration = HelperUtils.sanitizedDuration(duration)
-        let roundedDuration = Int((safeDuration / 2.0).rounded()) * 2
-        
-        return "\(normalizedTitle)|\(normalizedArtist)|\(normalizedAlbum)|\(normalizedYear)|\(roundedDuration)"
     }
 }
 

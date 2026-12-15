@@ -4,7 +4,8 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-lyrics-cache.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 cat > "$TMP_DIR/GRDB.swift" <<'SWIFT'
-public final class DatabaseQueue: @unchecked Sendable { public init() {} }
+public protocol DatabaseReader: Sendable {}
+public final class DatabaseQueue: DatabaseReader, @unchecked Sendable { public init() {} }
 SWIFT
 xcrun swiftc -emit-module -emit-library -module-name GRDB "$TMP_DIR/GRDB.swift" -o "$TMP_DIR/libGRDB.dylib"
 cat > "$TMP_DIR/Harness.swift" <<'SWIFT'
@@ -50,7 +51,7 @@ actor ControlledLoader {
 }
 enum LyricsLoader {
     static let controlled = ControlledLoader()
-    static func loadLyrics(for track: Track, using db: DatabaseQueue, script: LyricScript = .original, languageTag: String? = nil) async throws
+    static func loadLyrics(for track: Track, using db: any DatabaseReader, script: LyricScript = .original, languageTag: String? = nil) async throws
         -> (lyrics: [LyricLine], source: LyricsSource, availableScripts: [LyricScript], availableLanguages: [LyricLanguage], selectedLanguage: LyricLanguage, fileURL: URL?) {
         let text = await controlled.load(script: script, languageTag: languageTag)
         return ([LyricLine(text: text, startTime: 1, endTime: nil, timingSegments: text == "downloaded" ? [1] : nil)], .lrc,

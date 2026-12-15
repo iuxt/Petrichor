@@ -108,7 +108,7 @@ struct FoldersSidebarView: View {
         let selectedPath = refreshState.selectedPath
         let expandedPaths = refreshState.expandedPaths
 
-        let trackCounts = libraryManager.getTrackCountsByFolderPath()
+        let trackCounts = await libraryManager.getTrackCountsByFolderPath()
         let nodes = await hierarchyBuilder.buildHierarchy(
             for: libraryManager.folders,
             trackCountsByFolder: trackCounts

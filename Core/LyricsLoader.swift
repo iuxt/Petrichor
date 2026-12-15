@@ -9,7 +9,7 @@ struct LyricsLoader {
     /// - Returns: Tuple containing parsed lyrics lines and source type
     static func loadLyrics(
         for track: Track,
-        using dbQueue: DatabaseQueue,
+        using dbQueue: any DatabaseReader,
         script: LyricScript = .original,
         languageTag: String? = nil
     ) async throws -> (lyrics: [LyricLine], source: LyricsSource, availableScripts: [LyricScript],

@@ -143,16 +143,19 @@ extension DatabaseManager {
                 return getTracksForArtistEntity(filterValue)
             }
             
-            // For album entities with albumId, use the dedicated method
-            if filterType == .albums && item.albumId != nil {
-                // Try to reconstruct the AlbumEntity to use the proper method
-                if let albumEntity = getAlbumEntities().first(where: {
-                    $0.albumId == item.albumId && $0.name == filterValue
-                }) {
-                    return getTracksForAlbumEntity(albumEntity)
+            // Resolve by the stable ID without aggregating every album.
+            if filterType == .albums, let albumID = item.albumId {
+                let matches = try? dbQueue.read { db in
+                    try Album.filter(Album.Columns.id == albumID)
+                        .filter(Album.Columns.title == filterValue)
+                        .filter(Album.Columns.totalTracks > 0)
+                        .fetchCount(db) > 0
+                }
+                if matches == true {
+                    return getTracksForAlbumEntity(AlbumEntity(name: filterValue, trackCount: 0, albumId: albumID))
                 }
             }
-            
+
             // Use the same dispatch as the Library sidebar so pinned-item track lists
             // match Library track lists for multi-artist filter types (artists, album
             // artists, composers).

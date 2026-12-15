@@ -22,8 +22,6 @@ struct HomeView: View {
     
     @Binding var selectedSidebarItem: HomeSidebarItem?
     @State private var selectedTrackID: UUID?
-    @State private var pinnedItemTracks: [Track] = []
-    @State private var pinnedEntity: (any Entity)?
     @State private var sortedAlbumEntities: [AlbumEntity] = []
     @State private var artistSortOrder = [KeyPathComparator(\ArtistEntity.name)]
     @State private var selectedArtistEntity: ArtistEntity?
@@ -88,7 +86,6 @@ struct HomeView: View {
                 isShowingEntityDetail = false
                 selectedArtistEntity = nil
                 selectedAlbumEntity = nil
-                pinnedEntity = nil
 
                 if let item = newItem {
                     switch item.source {
@@ -104,10 +101,8 @@ struct HomeView: View {
                             sortAlbumEntities()
                         }
 
-                    case .pinned(let pinnedItem):
-                        // Handle pinned items
+                    case .pinned:
                         isShowingEntities = false
-                        loadTracksForPinnedItem(pinnedItem)
                     }
                 } else {
                     isShowingEntities = false
@@ -396,7 +391,7 @@ struct HomeView: View {
                    let playlistId = pinnedItem.playlistId,
                    let playlist = playlistManager.playlists.first(where: { $0.id == playlistId }) {
                     PlaylistDetailView(playlist: playlist)
-                } else if let entity = pinnedEntity {
+                } else if let entity = pinnedEntity(for: pinnedItem, count: selectedItem.count ?? 0) {
                     EntityDetailView(entity: entity, pinnedItem: pinnedItem)
                 } else {
                     NoMusicEmptyStateView(context: .mainWindow)
@@ -407,11 +402,6 @@ struct HomeView: View {
         }
     }
 
-    private func buildArtistEntityForPerson(name: String) -> ArtistEntity {
-        let trackCount = pinnedItemTracks.count
-        return ArtistEntity(name: name, trackCount: trackCount)
-    }
-    
     // MARK: - Helpers
     
     private var emptySelectionView: some View {
@@ -475,48 +465,26 @@ struct HomeView: View {
         }
     }
 
-    private func loadTracksForPinnedItem(_ item: PinnedItem) {
-        let tracks: [Track]
-
-        switch item.itemType {
-        case .library, .folder:
-            tracks = libraryManager.getTracksForPinnedItem(item)
-        case .playlist:
-            tracks = playlistManager.getTracksForPinnedPlaylist(item)
-        }
-
-        pinnedItemTracks = tracks
-
-        // Folders are identified by path (filterType is nil); build a FolderEntity directly.
+    /// The detail view loads the tracks. Use the sidebar count here to avoid
+    /// querying the same list twice, and pick up entity snapshots as they arrive.
+    private func pinnedEntity(for item: PinnedItem, count: Int) -> (any Entity)? {
+        guard let value = item.filterValue else { return nil }
         if item.itemType == .folder {
-            pinnedEntity = FolderEntity(
-                path: item.filterValue ?? "",
-                name: item.displayName,
-                trackCount: tracks.count
-            )
-            return
+            return FolderEntity(path: value, name: item.displayName, trackCount: count)
         }
-
-        // Build the entity for all library pinned types
-        if let filterType = item.filterType, let filterValue = item.filterValue {
-            switch filterType {
-            case .artists:
-                pinnedEntity = libraryManager.artistEntities.first { $0.name == filterValue }
-            case .albums:
-                // Match the exact album by id (titles aren't unique); legacy nil falls back to title.
-                if let albumId = item.albumId {
-                    pinnedEntity = libraryManager.albumEntities.first { $0.albumId == albumId }
-                        ?? libraryManager.albumEntities.first { $0.name == filterValue }
-                } else {
-                    pinnedEntity = libraryManager.albumEntities.first { $0.name == filterValue }
-                }
-            case .albumArtists, .composers:
-                pinnedEntity = buildArtistEntityForPerson(name: filterValue)
-            case .genres, .decades, .years:
-                pinnedEntity = CategoryEntity(name: filterValue, trackCount: tracks.count, filterType: filterType)
+        guard let type = item.filterType else { return nil }
+        switch type {
+        case .artists:
+            return libraryManager.artistEntities.first { $0.name == value }
+        case .albums:
+            if let id = item.albumId, let album = libraryManager.albumEntities.first(where: { $0.albumId == id }) {
+                return album
             }
-        } else {
-            pinnedEntity = nil
+            return libraryManager.albumEntities.first { $0.name == value }
+        case .albumArtists, .composers:
+            return ArtistEntity(name: value, trackCount: count)
+        case .genres, .decades, .years:
+            return CategoryEntity(name: value, trackCount: count, filterType: type)
         }
     }
 }

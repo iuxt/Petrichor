@@ -139,9 +139,10 @@ extension LibraryManager {
 
         loadLibraryCategories()
         updateSearchResults()
+        libraryLoadNotificationPending = true
         refreshEntities()
 
-        Logger.info("Loaded \(folders.count) folders and \(totalTrackCount) tracks from database")
+        Logger.info("Loaded \(folders.count) folders from database")
 
         // Refresh stale bookmarks in background
         if !foldersNeedingRefresh.isEmpty {
@@ -162,9 +163,6 @@ extension LibraryManager {
             }
             coordinator.handleLibraryChanged()
         }
-
-        // Post notification that library is loaded
-        NotificationCenter.default.post(name: NSNotification.Name("LibraryDidLoad"), object: nil)
     }
     
     /// Load all tracks into memory
@@ -184,11 +182,25 @@ extension LibraryManager {
     }
 
     func refreshEntities(notify: Bool = true) {
+        entityLoadTask?.cancel()
         entitiesLoaded = false
-        loadEntities()
-        updateTotalCounts(notify: notify)
-        Logger.info("Refreshed entities: \(cachedArtistEntities.count) artists and \(cachedAlbumEntities.count) albums")
-        objectWillChange.send()
+        let database = databaseManager
+        entityLoadTask = Task { @MainActor [weak self] in
+            do {
+                let snapshot = try await database.librarySnapshot()
+                guard !Task.isCancelled, let self else { return }
+                // Publishers can synchronously re-enter the lazy entity getters.
+                self.entitiesLoaded = true
+                self.entityLoadTask = nil
+                self.cachedArtistEntities = snapshot.artists
+                self.cachedAlbumEntities = snapshot.albums
+                self.publishCounts(trackCount: snapshot.trackCount, notify: notify)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.entityLoadTask = nil
+                Logger.error("Failed to load library entities: \(error)")
+            }
+        }
     }
 
     /// Refresh in-memory state affected by the hide-duplicates setting (category cache,
@@ -196,9 +208,10 @@ extension LibraryManager {
     /// load-once, so they must be invalidated rather than re-requested.
     func reloadForDuplicateVisibilityChange() {
         refreshLibraryCategories()
-        updateTotalCounts(notify: false)
-        Task {
+        refreshEntities(notify: false)
+        Task { @MainActor in
             let loaded = await Task.detached { self.databaseManager.getAllTracks() }.value
+            await entityLoadTask?.value
             await MainActor.run {
                 self.tracks = loaded
                 self.updateSearchResults()
@@ -214,28 +227,6 @@ extension LibraryManager {
         }
         Logger.info("Refreshing library...")
         
-        actor ErrorTracker {
-            private var hasErrors = false
-            private var errorFolders: [String] = []
-            private var successFolders: [String] = []
-            
-            func setError(folder: String) {
-                hasErrors = true
-                errorFolders.append(folder)
-            }
-            
-            func setSuccess(folder: String) {
-                successFolders.append(folder)
-            }
-            
-            func getHasErrors() -> Bool { hasErrors }
-            func getErrorFolders() -> [String] { errorFolders }
-            func getSuccessFolders() -> [String] { successFolders }
-        }
-        
-        let errorTracker = ErrorTracker()
-        let group = DispatchGroup()
-
         Task {
             // Every successful start must be paired with a stop; track which URLs we took a ref on.
             var startedScopes: [URL] = []
@@ -299,49 +290,24 @@ extension LibraryManager {
                 )
             }
 
-            // Process folders
-            for folder in foldersToRefresh {
-                group.enter()
-                let precomputedHash = folder.id.flatMap { precomputedHashes[$0] }
-
-                await MainActor.run { [weak self] in
-                    self?.databaseManager.refreshFolder(
-                        folder,
-                        hardRefresh: hardRefresh,
-                        manageActivityIndicator: false,
-                        globalScanState: globalScanState,
-                        precomputedHash: precomputedHash
-                    ) { result in
-                        Task {
-                            switch result {
-                            case .success:
-                                Logger.info("Successfully refreshed folder \(folder.name)")
-                                await errorTracker.setSuccess(folder: folder.name)
-                            case .failure(let error):
-                                Logger.error("Failed to refresh folder \(folder.name): \(error)")
-                                await errorTracker.setError(folder: folder.name)
-                            }
-                            group.leave()
-                        }
-                    }
-                }
+            await MainActor.run { databaseManager.isScanning = true }
+            let result: (refreshed: [String], failed: [String])
+            do {
+                result = try await databaseManager.scanFoldersForTracks(
+                    foldersToRefresh, showActivityInTray: false, hardRefresh: hardRefresh,
+                    precomputedHashes: precomputedHashes, progress: globalScanState
+                )
+            } catch {
+                Logger.error("Failed to finish library scan: \(error)")
+                result = ([], foldersToRefresh.map(\.name))
             }
+            let refreshedFolders = result.refreshed
+            let errorFolders = result.failed
 
-            // Wait for all folders to complete
-            await withCheckedContinuation { continuation in
-                group.notify(queue: .main) {
-                    continuation.resume()
-                }
-            }
-
-            // Now that all folders are done, process results
-            if !foldersToRefresh.isEmpty {
-                Logger.info("Detecting and marking duplicate tracks")
-                await databaseManager.detectAndMarkDuplicates()
-            }
-            
             // Reload the library
             await MainActor.run { [weak self] in
+                self?.databaseManager.isScanning = false
+                self?.databaseManager.scanStatusMessage = ""
                 self?.refreshLibraryCategories()
                 self?.loadMusicLibrary()
                 self?.refreshDiscoverTracks()
@@ -351,10 +317,6 @@ extension LibraryManager {
             }
 
             // Add notifications based on results
-            let hasErrors = await errorTracker.getHasErrors()
-            let errorFolders = await errorTracker.getErrorFolders()
-            let refreshedFolders = await errorTracker.getSuccessFolders()
-            
             await MainActor.run {
                 if !refreshedFolders.isEmpty {
                     let message: String
@@ -376,7 +338,7 @@ extension LibraryManager {
                 }
             }
             
-            if hasErrors {
+            if !errorFolders.isEmpty {
                 Logger.warning("Library refresh completed with some errors")
             } else {
                 Logger.info("Library refresh completed successfully")
@@ -461,12 +423,7 @@ extension LibraryManager {
     }
 
     internal func loadEntities() {
-        guard !entitiesLoaded else { return }
-
-        // @Published delivers synchronously; observers may enter a lazy getter again.
-        entitiesLoaded = true
-        cachedArtistEntities = databaseManager.getArtistEntities()
-        cachedAlbumEntities = databaseManager.getAlbumEntities()
-        Logger.info("Loaded \(cachedArtistEntities.count) artists and \(cachedAlbumEntities.count) albums")
+        guard !entitiesLoaded, entityLoadTask == nil else { return }
+        refreshEntities(notify: false)
     }
 }

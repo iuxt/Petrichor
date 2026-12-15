@@ -89,15 +89,19 @@ extension DatabaseManager {
     }
 
     func saveCueTracks(_ tracks: [(FullTrack, TrackMetadata)]) async throws {
+        guard !tracks.isEmpty else { return }
         try await dbQueue.write { db in
+            var keys = try self.duplicateKeys(for: tracks.compactMap { $0.0.trackId }, in: db)
             let cache = ScanLookupCache()
             for (track, metadata) in tracks {
+                keys.insert(track.duplicateKey)
                 if track.trackId == nil {
                     try self.processNewTrack(track, metadata: metadata, in: db, cache: cache)
                 } else {
                     try self.processUpdatedTrack(track, in: db, cache: cache)
                 }
             }
+            try self.refreshDuplicateGroups(keys: keys, in: db, returningTracks: false)
             try self.refreshScannedAlbumMetadata(in: db, cache: cache)
         }
     }

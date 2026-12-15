@@ -60,7 +60,14 @@ struct Track {
 struct Folder { var url: URL }
 
 struct Playlist { var id = UUID(); var name: String; var tracks: [Track]; var fileBacking: PlaylistFileBacking? = nil; var trackCount = 0; var dateModified = Date() }
-class DatabaseManager { var byPath: [String: Track] = [:]; func findTrackByPath(_ path: String) async -> Track? {
+class DatabaseManager { var byPath: [String: Track] = [:]; func matchPlaylistPaths(_ entries: [[String]]) async -> [Int: Track] {
+ var matches: [Int: Track] = [:]
+ for (i, paths) in entries.enumerated() {
+  matches[i] = paths.lazy.compactMap { self.findTrackByPath($0) }.first
+ }
+ return matches
+}
+func findTrackByPath(_ path: String) -> Track? {
  // Match whole canonical paths, as scanner-created database records do.
  let canonical = URL(fileURLWithPath: path).resolvingSymlinksInPath().standardizedFileURL.path
  guard let stored = byPath.values.first(where: { $0.url.resolvingSymlinksInPath().standardizedFileURL.path == canonical }) else { return nil }

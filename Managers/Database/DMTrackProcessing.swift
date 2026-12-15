@@ -82,27 +82,34 @@ extension DatabaseManager {
                 }
             }
             
-            try await dbQueue.write { [processResults] db in
-                let cache = ScanLookupCache()
+            if !processResults.new.isEmpty || !processResults.update.isEmpty {
+                try await dbQueue.write { [processResults] db in
+                    let cache = ScanLookupCache()
+                    let ids = processResults.update.compactMap { $0.0.trackId }
+                    var keys = try self.duplicateKeys(for: ids, in: db)
 
-                for (track, metadata) in processResults.new {
-                    do {
-                        try self.processNewTrack(track, metadata: metadata, in: db, cache: cache)
-                    } catch {
-                        Logger.error("Failed to add new track \(track.title): \(error)")
+                    for (track, metadata) in processResults.new {
+                        keys.insert(track.duplicateKey)
+                        do {
+                            try self.processNewTrack(track, metadata: metadata, in: db, cache: cache)
+                        } catch {
+                            Logger.error("Failed to add new track \(track.title): \(error)")
+                        }
                     }
-                }
 
-                for (track, _) in processResults.update {
-                    do {
-                        try self.processUpdatedTrack(track, in: db, cache: cache)
-                    } catch {
-                        Logger.error("Failed to update track \(track.title): \(error)")
+                    for (track, _) in processResults.update {
+                        keys.insert(track.duplicateKey)
+                        do {
+                            try self.processUpdatedTrack(track, in: db, cache: cache)
+                        } catch {
+                            Logger.error("Failed to update track \(track.title): \(error)")
+                        }
                     }
+                    try self.refreshDuplicateGroups(keys: keys, in: db, returningTracks: false)
+                    try self.refreshScannedAlbumMetadata(in: db, cache: cache)
                 }
-                try self.refreshScannedAlbumMetadata(in: db, cache: cache)
             }
-            
+
             // Update progress after each chunk
             let chunkProcessed = processResults.new.count + processResults.update.count + processResults.skipped
             let newTracksCount = processResults.new.count
@@ -348,111 +355,17 @@ extension DatabaseManager {
         }
     }
     
-    // MARK: - Duplicates Matching
-    /// Detect and mark duplicate tracks in the library
-    func detectAndMarkDuplicates() async {
-        do {
-            try await dbQueue.write { db in
-                // First, reset all duplicate flags using FullTrack
-                try FullTrack.updateAll(
-                    db,
-                    FullTrack.Columns.isDuplicate.set(to: false),
-                    FullTrack.Columns.primaryTrackId.set(to: nil),
-                    FullTrack.Columns.duplicateGroupId.set(to: nil)
-                )
-                
-                // Get all tracks (use lightweight Track for efficiency)
-                let allTracks = try Track
-                    .select(Track.lightweightSelection)
-                    .fetchAll(db)
-                
-                // Group tracks by duplicate key
-                var duplicateGroups: [String: [Track]] = [:]
-                
-                for track in allTracks {
-                    let key = track.duplicateKey
-                    if duplicateGroups[key] == nil {
-                        duplicateGroups[key] = []
-                    }
-                    duplicateGroups[key]?.append(track)
-                }
-                
-                // Batch-fetch every FullTrack needed for quality scoring in one query
-                // (avoids an N+1 of `fetchOne` per duplicate member inside the loop).
-                let duplicateMemberIds = duplicateGroups
-                    .values
-                    .filter { $0.count > 1 }
-                    .flatMap { $0.compactMap { $0.trackId } }
-                let fullTrackById: [Int64: FullTrack] = duplicateMemberIds.isEmpty
-                    ? [:]
-                    : try FullTrack
-                        .filter(duplicateMemberIds.contains(FullTrack.Columns.trackId))
-                        .fetchAll(db)
-                        .reduce(into: [:]) { dict, track in
-                            if let id = track.trackId { dict[id] = track }
-                        }
-
-                // Process each group that has duplicates
-                for (_, tracks) in duplicateGroups where tracks.count > 1 {
-                    // Look up the pre-fetched FullTracks for this group's members
-                    let fullTracks = tracks.compactMap { track -> FullTrack? in
-                        guard let trackId = track.trackId else { return nil }
-                        return fullTrackById[trackId]
-                    }
-
-                    // Sort by quality score (highest first)
-                    let sortedTracks = fullTracks.sorted { $0.qualityScore > $1.qualityScore }
-                    
-                    // The first track is the primary (highest quality)
-                    guard let primaryTrack = sortedTracks.first,
-                          let primaryId = primaryTrack.trackId else { continue }
-                    
-                    // Generate a unique group ID
-                    let groupId = UUID().uuidString
-                    
-                    // Update all tracks in the group
-                    for fullTrack in sortedTracks {
-                        guard let trackId = fullTrack.trackId else { continue }
-                        
-                        if trackId == primaryId {
-                            // This is the primary track
-                            try FullTrack
-                                .filter(FullTrack.Columns.trackId == trackId)
-                                .updateAll(
-                                    db,
-                                    FullTrack.Columns.isDuplicate.set(to: false),
-                                    FullTrack.Columns.primaryTrackId.set(to: nil),
-                                    FullTrack.Columns.duplicateGroupId.set(to: groupId)
-                                )
-                        } else {
-                            // This is a duplicate
-                            try FullTrack
-                                .filter(FullTrack.Columns.trackId == trackId)
-                                .updateAll(
-                                    db,
-                                    FullTrack.Columns.isDuplicate.set(to: true),
-                                    FullTrack.Columns.primaryTrackId.set(to: primaryId),
-                                    FullTrack.Columns.duplicateGroupId.set(to: groupId)
-                                )
-                        }
-                    }
-                }
-                
-                // Log results
-                let duplicateCount = try Track.filter(Track.Columns.isDuplicate == true).fetchCount(db)
-                let groupCount = try Track
-                    .select(Column("duplicate_group_id"), as: String?.self)
-                    .distinct()
-                    .filter(Column("duplicate_group_id") != nil)
-                    .fetchCount(db)
-                
-                Logger.info("Duplicate detection complete: \(duplicateCount) duplicates found in \(groupCount) groups")
-            }
-        } catch {
-            Logger.error("Failed to detect duplicates: \(error)")
+    /// Capture keys before overwriting metadata, including edits made since enumeration.
+    func duplicateKeys(for ids: [Int64], in db: Database) throws -> Set<String> {
+        var keys = Set<String>()
+        for batch in ids.chunked(into: 500) {
+            let existing = try Track.filter(batch.contains(Track.Columns.trackId))
+                .select(Column("duplicate_key"), as: String.self).fetchSet(db)
+            keys.formUnion(existing)
         }
+        return keys
     }
-    
+
     /// Get tracks respecting the hide duplicates setting
     func getTracksRespectingDuplicates(hideDuplicates: Bool) -> [Track] {
         do {

@@ -24,12 +24,15 @@ extension DatabaseManager {
 
     /// Batch update for track properties
     func updateTrack(_ track: Track) async throws {
-        guard track.trackId != nil else {
+        guard let trackID = track.trackId else {
             throw DatabaseError.invalidTrackId
         }
 
         try await dbQueue.write { db in
+            let keys = try self.duplicateKeys(for: [trackID], in: db)
             try track.update(db)
+            try self.refreshDuplicateGroups(keys: keys.union([track.duplicateKey]), in: db, returningTracks: false)
+            try self.updateEntityStats(in: db)
         }
     }
     
@@ -46,7 +49,7 @@ extension DatabaseManager {
         
         let trackToSave = updatedTrack
         try await dbQueue.write { db in
-            try trackToSave.update(db)
+            try trackToSave.update(db, columns: ["extended_metadata"])
         }
     }
 }

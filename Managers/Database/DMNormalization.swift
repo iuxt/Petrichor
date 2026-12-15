@@ -543,7 +543,7 @@ extension DatabaseManager {
     /// Group tracks that share a parent directory and album title under a single album.
     func normalizeCompilationAlbums() async throws {
         try await dbQueue.write { db in
-            let tracks = try Track
+            let tracks = try Track.select(Track.lightweightSelection)
                 .filter(Track.Columns.isDuplicate == false)
                 .filter(Track.Columns.albumId != nil)
                 .fetchAll(db)

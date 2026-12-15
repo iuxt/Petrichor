@@ -14,7 +14,9 @@ def method(path,signature):
   b+=1
  return s[a:b].replace('private static','static',1)+'\n'
 s='''import Foundation
-struct Track:Equatable {var trackId:Int?;var url:URL;var libraryPath:String {url.path}}
+extension String { init(appLocalized value:String) { self=value } }
+enum NotificationType { case warning,error }
+struct Track:Equatable {var trackId:Int64?;var url:URL;var cueSegment:String?;var libraryPath:String {url.path}}
 struct Folder {var url:URL}
 enum AudioFormat {static let supportedExtensions=["flac"]}
 enum AlbumArtFormat {static let supportedExtensions=["jpg"];static let knownFilenames=["cover"]}
@@ -41,6 +43,8 @@ final class MoveSpy:@unchecked Sendable {
 }
 @MainActor final class LibraryManager {
  var folders:[Folder]=[];var removals=0
+ var batches:[[Track]]=[]
+ func removeTracksFromLibrary(_ tracks:[Track]) async throws { batches.append(tracks) }
  func removeTrackFromLibrary(_ track:Track) async throws {removals+=1}
 }
 @MainActor final class Engine {
@@ -89,12 +93,19 @@ s+='''}
 }
 enum TrackTrashManager {
 '''
+s+=method('Core/TrackTrashManager.swift','    private static func sortTracksForBatchTrash(')
+s+='@MainActor\n'+method('Core/TrackTrashManager.swift','    static func moveTracksToTrash(')
 s+=method('Core/TrackTrashManager.swift','    private struct TrashMoveResult').replace('private struct','struct',1)
 s+='@MainActor\n'+method('Core/TrackTrashManager.swift','    private static func moveTrackCore(')
 s+=method('Core/TrackTrashManager.swift','    private struct TrashFileMoveResult').replace('private struct','struct',1)
 s+=method('Core/TrackTrashManager.swift','    private static func moveTrackFilesToTrash(')
 s+=method('Core/TrackTrashManager.swift','    private static func withLibraryFolderAccess(')
 s+='''
+ static func notify(_ type:NotificationType,_ message:String) async {fatalError(message)}
+ static func notifyBatchResult(_ results:[TrashMoveResult],coordinator:AppCoordinator) async {
+  precondition(results.map(\\.libraryRemoved)==[true,false,true])
+  precondition(results[1].fileMissing)
+ }
  static func libraryFolderAccessURL(containing url:URL,folders:[Folder])->URL? {
   precondition(!Thread.isMainThread,"Bookmark resolution must run off-main")
   return folders.first?.url
@@ -157,6 +168,14 @@ import Foundation
   let moved=await moving.value
   precondition(moved.audioMoved && moved.libraryRemoved)
   precondition(app.playbackManager.currentTrack==nil && app.playlistManager.currentQueue.map(\.trackId)==[2])
+  let batch=AppCoordinator()
+  AppCoordinator.shared=batch
+  try Data().write(to:other.url)
+  let missing=Track(trackId:3,url:root.appendingPathComponent("Missing.flac"))
+  spy.gate.signal()
+  spy.gate.signal()
+  await TrackTrashManager.moveTracksToTrash([track,missing,other])
+  precondition(batch.libraryManager.removals==0 && batch.libraryManager.batches==[[track,other]])
   print("Trash: background IO, responsive main actor, success ordering and superseded failure restoration passed")
  }
 }

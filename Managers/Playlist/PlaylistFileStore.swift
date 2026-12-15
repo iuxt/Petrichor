@@ -248,23 +248,19 @@ final class PlaylistFileStore {
         fileURL: URL,
         databaseManager: DatabaseManager
     ) async -> (tracks: [Track], entries: [M3UPlaylistCodec.Entry]) {
-        var tracks: [Track] = []
-        var orderedEntries: [M3UPlaylistCodec.Entry] = []
-
+        var candidates: [[String]] = []
         for entry in entries {
             if Task.isCancelled { return ([], []) }
-            var matched: Track?
-            for path in M3UPlaylistCodec.pathVariations(for: entry, musicFolder: musicFolder, playlistFileURL: fileURL) {
-                if let track = await databaseManager.findTrackByPath(path) {
-                    matched = track
-                    break
-                }
-            }
-
+            candidates.append(M3UPlaylistCodec.pathVariations(for: entry, musicFolder: musicFolder, playlistFileURL: fileURL))
+        }
+        let matches = await databaseManager.matchPlaylistPaths(candidates)
+        var tracks: [Track] = []
+        var orderedEntries: [M3UPlaylistCodec.Entry] = []
+        for (index, entry) in entries.enumerated() {
+            let matched = matches[index]
             if let matched { tracks.append(matched) }
             orderedEntries.append(.init(path: entry, rowID: matched?.id))
         }
-
         return (tracks, orderedEntries)
     }
 

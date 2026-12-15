@@ -26,6 +26,7 @@ class LibraryManager: ObservableObject {
     @Published var isSearching = false
     internal var searchUpdateTask: Task<Void, Never>?
     @Published var discoverTracks: [Track] = []
+    internal var discoverLoadTask: Task<Void, Never>?
     @Published var pinnedItems: [PinnedItem] = []
     @Published var pendingMergeRequest: MergeRequest?
     @Published internal var cachedArtistEntities: [ArtistEntity] = []
@@ -71,6 +72,8 @@ class LibraryManager: ObservableObject {
     internal var libraryCategoriesLoaded = false
     private var categoryLoadTask: Task<Void, Never>?
     internal var entitiesLoaded = false
+    internal var entityLoadTask: Task<Void, Never>?
+    internal var libraryLoadNotificationPending = false
     internal let userDefaults = UserDefaults.standard
     internal let fileManager = FileManager.default
     internal var folderTrackCounts: [Int64: Int] = [:]
@@ -182,6 +185,8 @@ class LibraryManager: ObservableObject {
     deinit {
         searchUpdateTask?.cancel()
         categoryLoadTask?.cancel()
+        entityLoadTask?.cancel()
+        discoverLoadTask?.cancel()
         fileWatcherTimer?.invalidate()
         // Stop accessing all security scoped resources. Each retained URL is
         // released exactly once via the tracking set maintained by
@@ -191,11 +196,17 @@ class LibraryManager: ObservableObject {
         }
     }
     
-    internal func updateTotalCounts(notify: Bool = true) {
-        totalTrackCount = databaseManager.getTotalTrackCount()
-        artistCount = databaseManager.getArtistCount()
-        albumCount = databaseManager.getAlbumCount()
-
+    @MainActor
+    internal func publishCounts(trackCount: Int, notify: Bool) {
+        totalTrackCount = trackCount
+        artistCount = cachedArtistEntities.count
+        albumCount = cachedAlbumEntities.count
+        // Playback restoration may be waiting for a slow initial read or a
+        // relocated folder. Never signal readiness with the previous count.
+        if libraryLoadNotificationPending && folderLocationsReady {
+            libraryLoadNotificationPending = false
+            NotificationCenter.default.post(name: NSNotification.Name("LibraryDidLoad"), object: nil)
+        }
         if notify {
             NotificationCenter.default.post(name: .libraryDataDidChange, object: nil)
         }
@@ -248,9 +259,8 @@ class LibraryManager: ObservableObject {
         
         // Check threshold only if not already reached
         if !hasReachedInitialScanThreshold {
-            updateTotalCounts(notify: false)
-
-            let currentCount = totalTrackCount
+            let currentCount = databaseManager.getTotalTrackCount()
+            totalTrackCount = currentCount
             if currentCount >= Self.initialScanTrackThreshold {
                 Logger.info("Initial scan threshold reached: \(currentCount) tracks")
                 hasReachedInitialScanThreshold = true
@@ -439,6 +449,8 @@ class LibraryManager: ObservableObject {
             // Clear in-memory data
             folders.removeAll()
             tracks.removeAll()
+            refreshLibraryCategories()
+            refreshEntities()
 
             // Clear UserDefaults (remove the security bookmarks reference)
             UserDefaults.standard.removeObject(forKey: "LastScanDate")

@@ -45,8 +45,8 @@ extension LibraryManager {
         return items.first { $0.name == value }?.count ?? 0
     }
 
-    func getTrackCountsByFolderPath() -> [String: Int] {
-        databaseManager.getTrackCountsByFolderPath()
+    func getTrackCountsByFolderPath() async -> [String: Int] {
+        await databaseManager.getTrackCountsByFolderPath()
     }
 
     func updateSearchResults() {

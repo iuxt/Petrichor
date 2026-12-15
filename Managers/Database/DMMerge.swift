@@ -173,7 +173,15 @@ extension DatabaseManager {
         }
 
         // Unify tracks.album so the string-based Library sidebar groups them together.
-        try Track.filter(Track.Columns.albumId == winnerId).updateAll(db, Track.Columns.album.set(to: canonicalTitle))
+        let keys = Track.filter(Track.Columns.albumId == winnerId)
+            .select(Column("duplicate_key"), as: String.self)
+        let oldKeys = try keys.fetchSet(db)
+        try db.execute(sql: """
+            UPDATE tracks SET album = ?,
+                duplicate_key = petrichor_duplicate_key(title, artist, ?, year, duration)
+            WHERE album_id = ? AND album IS NOT ?
+            """, arguments: [canonicalTitle, canonicalTitle, winnerId, canonicalTitle])
+        try refreshDuplicateGroups(keys: oldKeys.union(keys.fetchSet(db)), in: db, returningTracks: false)
 
         if let renameTarget {
             let newNormalized = Album.normalizeTitle(renameTarget)
@@ -197,7 +205,7 @@ extension DatabaseManager {
         }
 
         try reconcileAlbumPins(loserIds: loserIds, loserTitles: loserTitles, winnerId: winnerId, newTitle: renameTarget, in: db)
-        try updateAlbumStats(in: db)
+        try updateEntityStats(in: db)
 
         return EntityMergeResult(mergedCount: loserIds.count, canonicalName: canonicalTitle)
     }

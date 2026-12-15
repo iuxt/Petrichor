@@ -385,11 +385,10 @@ extension DatabaseManager {
         case "playCount":
             return ascending ? query.order(Track.Columns.playCount) : query.order(Track.Columns.playCount.desc)
         case "lastPlayedDate":
-            // Handle nil dates by treating them as distant past/future
-            let nilDate = ascending ? Date.distantPast : Date.distantFuture
-            return ascending
-                ? query.order(Track.Columns.lastPlayedDate ?? nilDate)
-                : query.order((Track.Columns.lastPlayedDate ?? nilDate).desc)
+            // Keep unplayed tracks first in either direction without wrapping
+            // the indexed date column in IFNULL.
+            return ascending ? query.order(Track.Columns.lastPlayedDate)
+                : query.order(sql: "last_played_date DESC NULLS FIRST")
         case "dateAdded":
             return ascending ? query.order(Track.Columns.dateAdded) : query.order(Track.Columns.dateAdded.desc)
         case "duration":

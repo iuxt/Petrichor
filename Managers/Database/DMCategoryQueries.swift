@@ -39,106 +39,89 @@ extension DatabaseManager {
     
     // MARK: - Home - Entities
     
-    /// Get all artist entities - already efficient, using pure GRDB
-    func getArtistEntities() -> [ArtistEntity] {
-        do {
-            return try dbQueue.read { db in
-                let artists = try Artist
-                    .filter(Artist.Columns.totalTracks > 0)
-                    .order(Artist.Columns.sortName)
-                    .fetchAll(db)
-
-                return artists.map { artist in
-                    return ArtistEntity(
-                        name: artist.name,
-                        trackCount: artist.totalTracks
-                    )
-                }
-            }
-        } catch {
-            Logger.error("Failed to get artist entities: \(error)")
-            return []
+    /// Fetch one committed snapshot on a pool reader, including the values used
+    /// for UI totals. A concurrent import cannot mix two different generations.
+    func librarySnapshot() async throws -> (artists: [ArtistEntity], albums: [AlbumEntity], trackCount: Int) {
+        try await dbQueue.read { db in
+            let artists = try Row.fetchAll(db, sql: """
+                SELECT name, total_tracks FROM artists WHERE total_tracks > 0 ORDER BY sort_name
+                """).map { ArtistEntity(name: $0["name"], trackCount: $0["total_tracks"]) }
+            let albums = try self.albumEntities(in: db)
+            let count = try self.applyDuplicateFilter(Track.all()).fetchCount(db)
+            return (artists, albums, count)
         }
     }
 
-    /// Get all album entities without N+1 queries
-    func getAlbumEntities() -> [AlbumEntity] {
-        do {
-            return try dbQueue.read { db in
-                // Prefer the album's primary artist from the album_artists junction
-                // (which findOrCreateAlbum populates, including "Various Artists" for compilations)
-                // before falling back to per-track tag aggregates.
-                let sql = """
-                    SELECT
-                        albums.id,
-                        albums.title,
-                        albums.total_tracks,
-                        albums.release_year,
-                        COALESCE(SUM(tracks.duration), 0) as totalDuration,
-                        MIN(COALESCE(json_extract(tracks.cue_segment, '$.albumSourcePath'), json_extract(tracks.cue_segment, '$.sourcePath'), tracks.path)) as representativeTrackPath,
-                        MIN(json_extract(tracks.cue_segment, '$.sheetPath')) as cueSheetPath,
-                        COALESCE(
-                            (SELECT artists.name
-                             FROM album_artists
-                             JOIN artists ON artists.id = album_artists.artist_id
-                             WHERE album_artists.album_id = albums.id
-                               AND album_artists.role = 'primary'
-                             ORDER BY album_artists.position
-                             LIMIT 1),
-                            NULLIF(MAX(tracks.album_artist), ''),
-                            MAX(tracks.artist)
-                        ) as artistName,
-                        albums.created_at
-                    FROM albums
-                    LEFT JOIN tracks ON albums.id = tracks.album_id AND tracks.is_duplicate = 0
-                    WHERE albums.total_tracks > 0
-                    GROUP BY albums.id
-                    ORDER BY albums.sort_title
-                """
-                
-                struct AlbumInfo: FetchableRecord {
-                    let id: Int64?
-                    let title: String
-                    let totalTracks: Int
-                    let releaseYear: Int?
-                    let totalDuration: Double
-                    let representativeTrackPath: String?
-                    let cueSheetPath: String?
-                    let artistName: String?
-                    let createdAt: Date?
-                    
-                    init(row: Row) throws {
-                        id = row["id"]
-                        title = row["title"]
-                        totalTracks = row["total_tracks"] ?? 0
-                        releaseYear = row["release_year"]
-                        totalDuration = row["totalDuration"] ?? 0
-                        representativeTrackPath = row["representativeTrackPath"]
-                        cueSheetPath = row["cueSheetPath"]
-                        artistName = row["artistName"]
-                        createdAt = row["created_at"]
-                    }
-                }
-                
-                let albumInfos = try AlbumInfo.fetchAll(db, sql: sql)
-                
-                return albumInfos.map { info in
-                    AlbumEntity(
-                        name: info.title,
-                        trackCount: info.totalTracks,
-                        albumId: info.id,
-                        representativeTrackURL: info.representativeTrackPath.map { URL(fileURLWithPath: $0) },
-                        cueSheetURL: info.cueSheetPath.map { URL(fileURLWithPath: $0) },
-                        year: info.releaseYear.map { String($0) } ?? "",
-                        duration: info.totalDuration,
-                        artistName: info.artistName,
-                        dateAdded: info.createdAt
-                    )
-                }
+    private func albumEntities(in db: Database) throws -> [AlbumEntity] {
+        // Prefer the album's primary artist from the album_artists junction
+        // (which findOrCreateAlbum populates, including "Various Artists" for compilations)
+        // before falling back to per-track tag aggregates.
+        let sql = """
+            SELECT
+                albums.id,
+                albums.title,
+                albums.total_tracks,
+                albums.release_year,
+                COALESCE(SUM(tracks.duration), 0) as totalDuration,
+                MIN(COALESCE(json_extract(tracks.cue_segment, '$.albumSourcePath'), json_extract(tracks.cue_segment, '$.sourcePath'), tracks.path)) as representativeTrackPath,
+                MIN(json_extract(tracks.cue_segment, '$.sheetPath')) as cueSheetPath,
+                COALESCE(
+                    (SELECT artists.name
+                     FROM album_artists
+                     JOIN artists ON artists.id = album_artists.artist_id
+                     WHERE album_artists.album_id = albums.id
+                       AND album_artists.role = 'primary'
+                     ORDER BY album_artists.position
+                     LIMIT 1),
+                    NULLIF(MAX(tracks.album_artist), ''),
+                    MAX(tracks.artist)
+                ) as artistName,
+                albums.created_at
+            FROM albums
+            LEFT JOIN tracks ON albums.id = tracks.album_id AND tracks.is_duplicate = 0
+            WHERE albums.total_tracks > 0
+            GROUP BY albums.id
+            ORDER BY albums.sort_title
+        """
+
+        struct AlbumInfo: FetchableRecord {
+            let id: Int64?
+            let title: String
+            let totalTracks: Int
+            let releaseYear: Int?
+            let totalDuration: Double
+            let representativeTrackPath: String?
+            let cueSheetPath: String?
+            let artistName: String?
+            let createdAt: Date?
+
+            init(row: Row) throws {
+                id = row["id"]
+                title = row["title"]
+                totalTracks = row["total_tracks"] ?? 0
+                releaseYear = row["release_year"]
+                totalDuration = row["totalDuration"] ?? 0
+                representativeTrackPath = row["representativeTrackPath"]
+                cueSheetPath = row["cueSheetPath"]
+                artistName = row["artistName"]
+                createdAt = row["created_at"]
             }
-        } catch {
-            Logger.error("Failed to get album entities: \(error)")
-            return []
+        }
+
+        let albumInfos = try AlbumInfo.fetchAll(db, sql: sql)
+
+        return albumInfos.map { info in
+            AlbumEntity(
+                name: info.title,
+                trackCount: info.totalTracks,
+                albumId: info.id,
+                representativeTrackURL: info.representativeTrackPath.map { URL(fileURLWithPath: $0) },
+                cueSheetURL: info.cueSheetPath.map { URL(fileURLWithPath: $0) },
+                year: info.releaseYear.map { String($0) } ?? "",
+                duration: info.totalDuration,
+                artistName: info.artistName,
+                dateAdded: info.createdAt
+            )
         }
     }
 

@@ -24,60 +24,51 @@ extension LibraryManager {
     // MARK: - Methods
     
     func loadDiscoverTracks() {
-        var tracks: [Track]
-        
-        if shouldRefreshDiscover() {
-            tracks = loadFreshDiscoverTracks()
-        } else {
-            // Load from saved IDs
-            if let savedIds = userDefaults.array(forKey: Self.discoverTrackIdsKey) as? [Int64] {
+        guard discoverLoadTask == nil else { return }
+        let database = databaseManager
+        let discoverTrackCount = self.discoverTrackCount
+        let refresh = shouldRefreshDiscover()
+        discoverLoadTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            let userDefaults = self.userDefaults
+            if !refresh, let savedIds = userDefaults.array(forKey: Self.discoverTrackIdsKey) as? [Int64] {
                 let cappedSavedIds = Array(savedIds.prefix(discoverTrackCount))
-                tracks = databaseManager.getTracks(byIds: cappedSavedIds)
-
+                let tracks = await Task.detached(priority: .userInitiated) {
+                    database.getTracks(byIds: cappedSavedIds)
+                }.value
+                guard !Task.isCancelled else { return }
                 if tracks.count < min(savedIds.count, discoverTrackCount) {
                     Logger.info("Saved Discover tracks are stale, regenerating")
-                    tracks = loadFreshDiscoverTracks()
+                } else {
+                    self.discoverLoadTask = nil
+                    self.discoverTracks = tracks
+                    return
                 }
-            } else {
-                tracks = loadFreshDiscoverTracks()
             }
+            let tracks = await Task.detached(priority: .userInitiated) {
+                database.getDiscoverTracks(limit: discoverTrackCount)
+            }.value
+            guard !Task.isCancelled else { return }
+            userDefaults.set(tracks.compactMap(\.trackId), forKey: Self.discoverTrackIdsKey)
+            userDefaults.set(Date(), forKey: Self.discoverLastUpdatedKey)
+            self.discoverLoadTask = nil
+            self.discoverTracks = tracks
         }
-        
-        self.discoverTracks = tracks
-        Logger.info("Discover tracks loaded")
     }
-    
-    /// Force refresh discover tracks (called when settings change)
+
     func refreshDiscoverTracks() {
-        Logger.info("Force refreshing discover tracks")
-        
         invalidateDiscoverTracks()
-        
-        // Reload tracks immediately
         loadDiscoverTracks()
-        
-        // Force UI update by triggering objectWillChange
-        DispatchQueue.main.async { [weak self] in
-            self?.objectWillChange.send()
-        }
     }
 
     func invalidateDiscoverTracks() {
+        discoverLoadTask?.cancel()
+        discoverLoadTask = nil
         userDefaults.removeObject(forKey: Self.discoverTrackIdsKey)
         userDefaults.removeObject(forKey: Self.discoverLastUpdatedKey)
         discoverTracks = []
     }
 
-    private func loadFreshDiscoverTracks() -> [Track] {
-        let tracks = databaseManager.getDiscoverTracks(limit: discoverTrackCount)
-        let trackIds = tracks.compactMap { $0.trackId }
-
-        userDefaults.set(trackIds, forKey: Self.discoverTrackIdsKey)
-        userDefaults.set(Date(), forKey: Self.discoverLastUpdatedKey)
-
-        return tracks
-    }
-    
     /// Check if discover list needs refresh
     private func shouldRefreshDiscover() -> Bool {
         guard let lastUpdated = userDefaults.object(forKey: Self.discoverLastUpdatedKey) as? Date else {

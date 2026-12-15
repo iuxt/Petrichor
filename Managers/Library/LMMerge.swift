@@ -123,8 +123,6 @@ extension LibraryManager {
                 }
                 let loserIds = selected.compactMap { $0.albumId }
                 result = try await databaseManager.mergeAlbums(winnerId: winnerId, loserIds: loserIds, newTitle: renameTo)
-                // Rewriting tracks.album may create new duplicate keys; recompute flags.
-                await databaseManager.detectAndMarkDuplicates()
             case .artist, .albumArtist, .composer:
                 let loserNames = selected.compactMap { $0.artistName }
                 result = try await databaseManager.mergeArtists(winnerName: request.name, loserNames: loserNames, newName: renameTo)
@@ -132,6 +130,7 @@ extension LibraryManager {
 
             pendingMergeRequest = nil
             refreshEntities(notify: false)
+            await entityLoadTask?.value
             refreshLibraryCategories()
             await loadPinnedItems()
             NotificationCenter.default.post(name: .libraryDataDidChange, object: nil)

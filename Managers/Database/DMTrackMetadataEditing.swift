@@ -12,7 +12,9 @@ extension DatabaseManager {
         target: TrackMetadataEditTarget,
         verified: TrackMetadataSnapshot
     ) async throws -> TrackMetadataReindexResult {
-        try await dbQueue.write { db in
+        let attributes = try? target.url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+        let values = attributes.map { (fileSize: $0.fileSize, contentModificationDate: $0.contentModificationDate) }
+        return try await dbQueue.write { db in
             let request: QueryInterfaceRequest<FullTrack>
             if let trackID = target.trackID {
                 request = FullTrack.filter(FullTrack.Columns.trackId == trackID)
@@ -55,9 +57,7 @@ extension DatabaseManager {
             track.trackArtworkData = nil
             track.albumArtworkData = nil
             track.albumId = nil
-            if let values = try? target.url.resourceValues(
-                forKeys: [.fileSizeKey, .contentModificationDateKey]
-            ) {
+            if let values {
                 track.fileSize = values.fileSize.map(Int64.init)
                 track.dateModified = values.contentModificationDate
             }
@@ -143,89 +143,58 @@ extension DatabaseManager {
     }
 
     // Shared by metadata edits and deletions; callers hold the write transaction.
+    @discardableResult
     func refreshDuplicateGroups(
         keys: Set<String>,
-        in db: Database
+        in db: Database,
+        returningTracks: Bool = true
     ) throws -> [Track] {
-        guard !keys.isEmpty else { return [] }
+        var affected: [Track] = []
+        for batch in Array(keys).chunked(into: 500) {
+            let request = Track.filter(batch.contains(Column("duplicate_key")))
+            // Most keys have a single unmarked row. Only load complete metadata for
+            // actual peers that need scoring, never for the entire library.
+            let rows = try Row.fetchAll(db, request.select(
+                Column("id"), Column("duplicate_key"), Column("is_duplicate"),
+                Column("primary_track_id"), Column("duplicate_group_id")
+            ))
+            let groups = Dictionary(grouping: rows) { row -> String in row["duplicate_key"] }
+            let peerKeys = groups.compactMap { $0.value.count > 1 ? $0.key : nil }
+            let peers = peerKeys.isEmpty ? [] : try FullTrack.filter(peerKeys.contains(Column("duplicate_key"))).fetchAll(db)
+            let byKey = Dictionary(grouping: peers, by: \.duplicateKey)
 
-        let allTracks = try Track
-            .select(Track.lightweightSelection)
-            .fetchAll(db)
-        let candidateTracks = allTracks.filter { keys.contains($0.duplicateKey) }
-        let affectedTrackIDs = candidateTracks.compactMap(\.trackId)
-
-        guard !affectedTrackIDs.isEmpty else { return [] }
-
-        try FullTrack
-            .filter(affectedTrackIDs.contains(FullTrack.Columns.trackId))
-            .updateAll(
-                db,
-                FullTrack.Columns.isDuplicate.set(to: false),
-                FullTrack.Columns.primaryTrackId.set(to: nil),
-                FullTrack.Columns.duplicateGroupId.set(to: nil)
-            )
-
-        let groups = Dictionary(grouping: candidateTracks, by: \.duplicateKey)
-        let duplicateTrackIDs = groups.values
-            .filter { $0.count > 1 }
-            .flatMap { $0.compactMap(\.trackId) }
-
-        if !duplicateTrackIDs.isEmpty {
-            let fullTrackByID = try FullTrack
-                .filter(duplicateTrackIDs.contains(FullTrack.Columns.trackId))
-                .fetchAll(db)
-                .reduce(into: [Int64: FullTrack]()) { result, track in
-                    if let trackID = track.trackId {
-                        result[trackID] = track
-                    }
+            for (key, members) in groups {
+                var primaryID: Int64?
+                var groupID: String?
+                if members.count > 1 {
+                    guard let candidates = byKey[key], candidates.count == members.count,
+                          let primary = candidates.max(by: { lhs, rhs in
+                              let left = lhs.qualityScore, right = rhs.qualityScore
+                              return left == right ? (lhs.trackId ?? .max) > (rhs.trackId ?? .max) : left < right
+                          }), let id = primary.trackId else { throw DatabaseError.invalidTrackId }
+                    primaryID = id
+                    // Only a previous primary can carry its group ID across a split.
+                    groupID = candidates.first(where: { !$0.isDuplicate && $0.duplicateGroupId != nil })?.duplicateGroupId
+                        ?? UUID().uuidString
                 }
-
-            for group in groups.values where group.count > 1 {
-                let sortedTracks = group
-                    .compactMap { lightweight -> FullTrack? in
-                        guard let trackID = lightweight.trackId else { return nil }
-                        return fullTrackByID[trackID]
-                    }
-                    .sorted { $0.qualityScore > $1.qualityScore }
-
-                guard let primaryTrack = sortedTracks.first,
-                      let primaryID = primaryTrack.trackId else {
-                    continue
-                }
-
-                let groupID = UUID().uuidString
-                for track in sortedTracks {
-                    guard let trackID = track.trackId else { continue }
-
-                    if trackID == primaryID {
-                        try FullTrack
-                            .filter(FullTrack.Columns.trackId == trackID)
-                            .updateAll(
-                                db,
-                                FullTrack.Columns.isDuplicate.set(to: false),
-                                FullTrack.Columns.primaryTrackId.set(to: nil),
-                                FullTrack.Columns.duplicateGroupId.set(to: groupID)
-                            )
-                    } else {
-                        try FullTrack
-                            .filter(FullTrack.Columns.trackId == trackID)
-                            .updateAll(
-                                db,
-                                FullTrack.Columns.isDuplicate.set(to: true),
-                                FullTrack.Columns.primaryTrackId.set(to: primaryID),
-                                FullTrack.Columns.duplicateGroupId.set(to: groupID)
-                            )
-                    }
+                for row in members {
+                    let id: Int64 = row["id"]
+                    let parent = id == primaryID ? nil : primaryID
+                    let oldParent: Int64? = row["primary_track_id"]
+                    let oldGroup: String? = row["duplicate_group_id"]
+                    let wasDuplicate: Bool = row["is_duplicate"]
+                    guard wasDuplicate != (parent != nil) || oldParent != parent || oldGroup != groupID else { continue }
+                    try db.execute(sql: """
+                        UPDATE tracks SET is_duplicate = ?, primary_track_id = ?, duplicate_group_id = ?
+                        WHERE id = ?
+                        """, arguments: [parent != nil, parent, groupID, id])
                 }
             }
+            if returningTracks {
+                affected += try request.select(Track.lightweightSelection).fetchAll(db)
+            }
         }
-
-        return try Track
-            .select(Track.lightweightSelection)
-            .filter(affectedTrackIDs.contains(Track.Columns.trackId))
-            .order(Track.Columns.trackId)
-            .fetchAll(db)
+        return affected.sorted { ($0.trackId ?? 0) < ($1.trackId ?? 0) }
     }
 
     func rebuildAlbumMetadata(

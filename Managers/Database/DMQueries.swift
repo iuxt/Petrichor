@@ -449,34 +449,7 @@ extension DatabaseManager {
 
     // MARK: - Quick Count Methods
 
-    func getArtistCount() -> Int {
-        do {
-            return try dbQueue.read { db in
-                try Artist
-                    .filter(Artist.Columns.totalTracks > 0)
-                    .fetchCount(db)
-            }
-        } catch {
-            Logger.error("Failed to get artist count: \(error)")
-            return 0
-        }
-    }
-
-    func getAlbumCount() -> Int {
-        do {
-            return try dbQueue.read { db in
-                try Album
-                    .filter(Album.Columns.totalTracks > 0)
-                    .fetchCount(db)
-            }
-        } catch {
-            Logger.error("Failed to get album count: \(error)")
-            return 0
-        }
-    }
-
-    /// Count of tracks grouped by file format (extension). Honors the
-    /// duplicate-hiding preference via `applyDuplicateFilter`.
+    /// Count tracks by format, respecting the duplicate-hiding preference.
     func getTrackCountsByFormat() -> [String: Int] {
         do {
             return try dbQueue.read { db in
@@ -583,24 +556,6 @@ extension DatabaseManager {
         }
     }
 
-    /// Count tracks directly in a folder path (immediate children only), selecting paths only
-    /// and respecting the duplicate-hiding preference so the count matches the list and Folders tab.
-    func getImmediateTrackCountForFolderPath(_ folderPath: String) -> Int {
-        do {
-            let paths = try dbQueue.read { db in
-                try applyDuplicateFilter(Track.all())
-                    .filter(sql: "COALESCE(json_extract(cue_segment, '$.sourcePath'), path) LIKE ? ESCAPE '\\'", arguments: [descendantLikePattern(for: folderPath)])
-                    .select(sql: "COALESCE(json_extract(cue_segment, '$.sourcePath'), path)")
-                    .asRequest(of: String.self)
-                    .fetchAll(db)
-            }
-            return paths.filter { URL(fileURLWithPath: $0).deletingLastPathComponent().path == folderPath }.count
-        } catch {
-            Logger.error("Failed to count immediate tracks for folder path: \(error)")
-            return 0
-        }
-    }
-
     /// Get artist ID by name
     func getArtistId(for artistName: String) -> Int64? {
         do {
@@ -654,22 +609,44 @@ extension DatabaseManager {
         }
     }
 
-    /// Find a track by its file path
-    func findTrackByPath(_ path: String) async -> Track? {
+    /// Resolve an ordered list of path alternatives per M3U entry. Each occurrence
+    /// gets its own Track row ID, even when a file occurs more than once.
+    func matchPlaylistPaths(_ entries: [[String]]) async -> [Int: Track] {
+        guard !entries.isEmpty else { return [:] }
         do {
             return try await dbQueue.read { db in
-                if let track = try Track
-                    .filter(Track.Columns.path == path)
-                    .fetchOne(db) {
-                    return track
+                var matches: [Int: Track] = [:]
+                // The codec produces at most three alternatives per entry.
+                for start in stride(from: 0, to: entries.count, by: 250) {
+                    try Task.checkCancellation()
+                    var values: [String] = []
+                    var paths: [String] = []
+                    for index in start..<min(start + 250, entries.count) {
+                        for (priority, path) in entries[index].enumerated() {
+                            values.append("(\(index), \(priority), ?)")
+                            paths.append(path)
+                        }
+                    }
+                    guard !paths.isEmpty else { continue }
+                    let rows = try Row.fetchCursor(db, sql: """
+                        WITH candidates(entry, priority, path) AS (VALUES \(values.joined(separator: ",")))
+                        SELECT c.entry, t.* FROM candidates c
+                        JOIN tracks t ON t.id = COALESCE(
+                            (SELECT id FROM tracks WHERE path = c.path),
+                            (SELECT id FROM tracks WHERE path = c.path COLLATE NOCASE ORDER BY id LIMIT 1)
+                        )
+                        ORDER BY c.entry, c.priority
+                        """, arguments: StatementArguments(paths))
+                    while let row = try rows.next() {
+                        let index: Int = row["entry"]
+                        if matches[index] == nil { matches[index] = try Track(row: row) }
+                    }
                 }
-                return try Track
-                    .filter(Track.Columns.path.collating(.nocase) == path)
-                    .fetchOne(db)
+                return matches
             }
         } catch {
-            Logger.error("Failed to query track by path: \(error)")
-            return nil
+            Logger.error("Failed to match playlist paths: \(error)")
+            return [:]
         }
     }
 
@@ -702,21 +679,21 @@ extension DatabaseManager {
         }
     }
 
-    func getTrackCountsByFolderPath() -> [String: Int] {
+    func getTrackCountsByFolderPath() async -> [String: Int] {
         do {
-            return try dbQueue.read { db in
-                let paths = try applyDuplicateFilter(Track.all())
+            let paths = try await dbQueue.read { db in
+                try self.applyDuplicateFilter(Track.all())
                     .select(sql: "COALESCE(json_extract(cue_segment, '$.sourcePath'), path)")
                     .asRequest(of: String.self)
                     .fetchAll(db)
-
-                var counts: [String: Int] = [:]
-                for path in paths {
-                    let parentPath = URL(fileURLWithPath: path).deletingLastPathComponent().path
-                    counts[parentPath, default: 0] += 1
-                }
-                return counts
             }
+            // Release the reader before doing Foundation path processing.
+            var counts: [String: Int] = [:]
+            for path in paths {
+                let parentPath = URL(fileURLWithPath: path).deletingLastPathComponent().path
+                counts[parentPath, default: 0] += 1
+            }
+            return counts
         } catch {
             Logger.error("Failed to get track counts by folder path: \(error)")
             return [:]

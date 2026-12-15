@@ -70,13 +70,26 @@ enum TrackTrashManager {
         var results: [TrashMoveResult] = []
         results.reserveCapacity(sorted.count)
         for track in sorted {
-            let result = await moveTrackCore(
-                track,
-                coordinator: coordinator
-            )
+            let result = await moveTrackCore(track, coordinator: coordinator, deferLibraryRemoval: true)
             results.append(result)
         }
 
+        // Only commit files that really moved. Playback and sidecar recovery
+        // remain per-file, while database cleanup and UI reload happen once.
+        let moved = results.filter(\.audioMoved).map(\.track)
+        if !moved.isEmpty {
+            do {
+                try await coordinator.libraryManager.removeTracksFromLibrary(moved)
+                for index in results.indices where results[index].audioMoved {
+                    results[index].libraryRemoved = results[index].track.trackId != nil
+                }
+            } catch {
+                Logger.error("Failed to remove trashed tracks from library: \(error)")
+                for index in results.indices where results[index].audioMoved {
+                    results[index].libraryError = error
+                }
+            }
+        }
         await notifyBatchResult(results, coordinator: coordinator)
     }
 
@@ -87,15 +100,16 @@ enum TrackTrashManager {
         let audioMoved: Bool
         let audioError: Error?
         let failedSidecars: [URL]
-        let libraryRemoved: Bool
-        let libraryError: Error?
+        var libraryRemoved: Bool
+        var libraryError: Error?
         let fileMissing: Bool
     }
 
     @MainActor
     private static func moveTrackCore(
         _ track: Track,
-        coordinator: AppCoordinator
+        coordinator: AppCoordinator,
+        deferLibraryRemoval: Bool = false
     ) async -> TrashMoveResult {
         let libraryManager = coordinator.libraryManager
         let audioURL = track.url
@@ -118,6 +132,13 @@ enum TrackTrashManager {
 
         coordinator.playbackManager.handleTrackMovedToTrash(track)
         coordinator.playlistManager.removeTrashedTrackFromQueue(track)
+
+        if deferLibraryRemoval {
+            return TrashMoveResult(
+                track: track, audioMoved: true, audioError: nil, failedSidecars: files.failedSidecars,
+                libraryRemoved: false, libraryError: nil, fileMissing: false
+            )
+        }
 
         do {
             try await libraryManager.removeTrackFromLibrary(track)

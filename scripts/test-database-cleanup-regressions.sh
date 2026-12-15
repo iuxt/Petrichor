@@ -82,10 +82,11 @@ final class DatabaseManager {
 '''
 for signature in ['func updateEntityStats(', 'func updateArtistStats(', 'func updateAlbumStats(']:
     models+=method('Managers/Database/DMNormalization.swift',signature)
-models+=method('Managers/Database/DMTrackMetadataEditing.swift','func refreshDuplicateGroups(')
+models+=method('Managers/Database/DMTrackProcessing.swift','func duplicateKeys(')
+models+='@discardableResult\n'+method('Managers/Database/DMTrackMetadataEditing.swift','func refreshDuplicateGroups(')
 models+=method('Managers/Database/DMFolders.swift','private func removeDeletedTracks(')
 models+=method('Managers/Database/DMPlaylists.swift','func deletePlaylist(')
-models+='\n}\n'
+models+='\n}\n'+method('Managers/Database/DatabaseManager.swift','extension Array {')
 (out/'Support.swift').write_text(models)
 PY
 cat > "$test_dir/Main.swift" <<'SWIFT'
@@ -104,7 +105,9 @@ func expect(_ condition: @autoclosure () throws -> Bool) rethrows {
     CREATE TABLE albums(id INTEGER PRIMARY KEY, total_tracks INTEGER DEFAULT 0, updated_at DATETIME);
     CREATE TABLE genres(id INTEGER PRIMARY KEY);
     CREATE TABLE playlists(id TEXT PRIMARY KEY);
-    CREATE TABLE tracks(id INTEGER PRIMARY KEY, folder_id INTEGER, album_id INTEGER REFERENCES albums(id),
+    CREATE TABLE folders(id INTEGER PRIMARY KEY);
+    INSERT INTO folders VALUES (1),(2);
+    CREATE TABLE tracks(id INTEGER PRIMARY KEY, folder_id INTEGER REFERENCES folders(id) ON DELETE CASCADE, album_id INTEGER REFERENCES albums(id),
      path TEXT, duplicate_key TEXT, quality_score INTEGER, is_duplicate BOOLEAN,
      primary_track_id INTEGER REFERENCES tracks(id) ON DELETE SET NULL, duplicate_group_id TEXT);
     CREATE TABLE track_artists(track_id INTEGER REFERENCES tracks(id) ON DELETE CASCADE, artist_id INTEGER REFERENCES artists(id) ON DELETE CASCADE, role TEXT DEFAULT 'artist');
@@ -122,6 +125,25 @@ func expect(_ condition: @autoclosure () throws -> Bool) rethrows {
     INSERT INTO track_artists(track_id,artist_id) VALUES(1,1),(2,2),(3,2),(4,3);
     INSERT INTO album_artists VALUES(10,1),(20,1),(30,3);
     """)
+  }
+  try manager.dbQueue.inTransaction { db in
+   try db.execute(sql: "DELETE FROM tracks WHERE id=1")
+   try manager.repairHiddenCopies(in: db)
+   try expect(Int.fetchOne(db, sql: "SELECT count(*) FROM tracks WHERE is_duplicate=0") == 2)
+   try expect(Int.fetchOne(db, sql: "SELECT primary_track_id FROM tracks WHERE id=3") == 2)
+   try db.execute(sql: "CREATE TEMP TRIGGER reject_rewrites BEFORE UPDATE ON tracks BEGIN SELECT RAISE(ABORT, 'redundant write'); END")
+   let peers = try manager.refreshDuplicateGroups(keys: ["song"], in: db)
+   precondition(peers.map(\.trackId) == [2, 3])
+   return .rollback
+  }
+  // Removing a whole folder must promote the surviving copy before committing.
+  try manager.dbQueue.inTransaction { db in
+   try db.execute(sql: "UPDATE tracks SET folder_id=2 WHERE id=1")
+   try manager.deleteFolderAndCleanupLocked(2, in: db)
+   try expect(Int.fetchOne(db, sql: "SELECT count(*) FROM tracks WHERE id=2 AND is_duplicate=0") == 1)
+   try expect(Int.fetchOne(db, sql: "SELECT primary_track_id FROM tracks WHERE id=3") == 2)
+   try expect(Int.fetchOne(db, sql: "SELECT total_tracks FROM albums WHERE id=20") == 1)
+   return .rollback
   }
   // Complete cleanup must preserve file-backed pins but still remove orphan library pins.
   try await manager.cleanupOrphanedData()

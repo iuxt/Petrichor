@@ -224,9 +224,12 @@ extension LibraryManager {
 
         // Folder counts come from the database; cachedLibraryCategories only covers filter types.
         let folderItems = items.filter { $0.itemType == .folder }
-        for item in folderItems {
-            guard let id = item.id, let path = item.filterValue else { continue }
-            counts[id] = databaseManager.getImmediateTrackCountForFolderPath(path)
+        if !folderItems.isEmpty {
+            let byPath = await getTrackCountsByFolderPath()
+            for item in folderItems {
+                guard let id = item.id, let path = item.filterValue else { continue }
+                counts[id] = byPath[path, default: 0]
+            }
         }
 
         return counts

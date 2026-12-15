@@ -109,7 +109,14 @@ extension DatabaseManager {
     private func searchTracksUsingLike(_ searchText: String, excludingTrackIds: Set<Int64>, limit: Int?) -> [Track] {
         let tokens = searchTokens(searchText)
         guard !tokens.isEmpty else { return [] }
-        let patterns = tokens.map { token in
+        // Keep short-only searches and the historical mixed-query order. Use
+        // trigram postings to narrow candidates before applying short literals.
+        let longTokens = tokens.filter { $0.unicodeScalars.count >= 3 }
+        let shortTokens = tokens.filter { $0.unicodeScalars.count < 3 }
+        let match = longTokens.map(quotedFTSToken).joined(separator: " AND ")
+        let join = match.isEmpty ? "" : "JOIN tracks_fts ON tracks_fts.rowid = t.id"
+        let prefix = match.isEmpty ? "" : "tracks_fts MATCH ? AND "
+        let patterns = shortTokens.map { token in
             let escaped = token
                 .replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "%", with: "\\%")
@@ -124,7 +131,7 @@ extension DatabaseManager {
         let orClause = searchableColumns
             .map { "\(Self.searchableTrackColumnSQL($0, prefix: "t.")) LIKE ? ESCAPE '\\'" }
             .joined(separator: " OR ")
-        let matchClause = Array(repeating: "(\(orClause))", count: tokens.count).joined(separator: " AND ")
+        let matchClause = Array(repeating: "(\(orClause))", count: shortTokens.count).joined(separator: " AND ")
 
         let duplicateClause = UserDefaults.standard.bool(forKey: "hideDuplicateTracks") ? " AND t.is_duplicate = 0" : ""
 
@@ -147,13 +154,14 @@ extension DatabaseManager {
                 var args: [DatabaseValueConvertible] = patterns.flatMap { pattern in
                     Array(repeating: pattern, count: searchableColumns.count)
                 }
+                if !match.isEmpty { args.insert(match, at: 0) }
                 args.append(contentsOf: excludeArgs)
 
                 return try Track.fetchAll(
                     db,
                     sql: """
-                    SELECT t.* FROM tracks t
-                    WHERE \(matchClause)\(duplicateClause)\(excludeClause) ORDER BY t.id\(limitClause)
+                    SELECT t.* FROM tracks t \(join)
+                    WHERE \(prefix)\(matchClause)\(duplicateClause)\(excludeClause) ORDER BY t.id\(limitClause)
                     """,
                     arguments: StatementArguments(args)
                 )

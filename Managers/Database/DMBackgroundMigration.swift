@@ -48,6 +48,16 @@ extension DatabaseManager {
                 await loadKnownArtistsAndRebuild(progress: progress)
             case Self.albumArtistBackfillIdentifier:
                 await backfillAlbumArtists(progress: progress)
+            case "v21_repair_hidden_copies":
+                do {
+                    try await dbQueue.write { db in
+                        try self.repairHiddenCopies(in: db)
+                        try db.execute(sql: "UPDATE background_migrations SET completed_at = ? WHERE identifier = ?",
+                                       arguments: [Date(), identifier])
+                    }
+                } catch {
+                    Logger.error("Failed to repair hidden copies: \(error)")
+                }
             default:
                 Logger.warning("Unknown background migration: \(identifier)")
             }
@@ -157,11 +167,7 @@ extension DatabaseManager {
                 self.saveProgress(offset: offset)
             }
 
-            // Update stats
-            try dbQueue.write { db in
-                try self.updateEntityStats(in: db)
-            }
-
+            // Cleanup below updates statistics after pruning.
             // Re-link pinned items by name
             self.relinkPinnedArtists(pinnedArtists)
             self.relinkPinnedAlbums(pinnedAlbums)

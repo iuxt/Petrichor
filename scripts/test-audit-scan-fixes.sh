@@ -30,21 +30,21 @@ struct AlbumEntity {
  let name: String
  var artistName: String?, year: String?, dateAdded: Date?
 }
-enum Logger { static func info(_ message: String) {} }
+enum Logger { static func error(_ message: String) { fatalError(message) } }
 class Database {
  var reads = 0
- func getAlbumEntities() -> [AlbumEntity] {
+ func librarySnapshot() async throws -> (artists: [String], albums: [AlbumEntity], trackCount: Int) {
   reads += 1
-  return [AlbumEntity(name: reads == 1 ? "Before" : "After")]
+  return ([], [AlbumEntity(name: reads == 1 ? "Before" : "After")], reads)
  }
- func getArtistEntities() -> [String] { [] }
 }
 class Library: ObservableObject {
  let databaseManager = Database()
  var entitiesLoaded = false
  @Published var cachedAlbumEntities: [AlbumEntity] = []
  @Published var cachedArtistEntities: [String] = []
- func updateTotalCounts(notify: Bool) {}
+ var entityLoadTask: Task<Void, Never>?
+ func publishCounts(trackCount: Int, notify: Bool) {}
 ''' + block('Managers/Library/LibraryManager.swift', '    var albumEntities:') + '\n'
 + block(library, '    internal func loadEntities()') + '\n'
 + block(library, '    func refreshEntities(') + '''
@@ -58,16 +58,20 @@ class Albums {
 ''' + block(home, '    private func sortAlbumEntities(').replace('private func', 'func') + '''
 }
 @main struct Main {
- static func main() {
+ @MainActor static func main() async {
   let view = Albums(), source = view.libraryManager
   let observer = source.$cachedAlbumEntities.dropFirst().sink { albums in
    _ = source.albumEntities
    view.sortAlbumEntities(albums)
   }
-  withExtendedLifetime(observer) {
+  defer { observer.cancel() }
+  do {
    _ = source.albumEntities
+   _ = source.albumEntities
+   await source.entityLoadTask?.value
    precondition(source.databaseManager.reads == 1 && view.sortedAlbumEntities.first?.name == "Before")
    source.refreshEntities()
+   await source.entityLoadTask?.value
    precondition(source.databaseManager.reads == 2 && view.sortedAlbumEntities.first?.name == "After")
   }
   print("Home albums load once and apply same-count updates from the synchronous publisher")

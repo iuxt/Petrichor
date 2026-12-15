@@ -188,6 +188,7 @@ extension DatabaseManager {
             t.column("is_duplicate", .boolean).notNull().defaults(to: false)
             t.column("primary_track_id", .integer).references("tracks", column: "id", onDelete: .setNull)
             t.column("duplicate_group_id", .text)
+            t.column("duplicate_key", .text)
 
             // Additional metadata
             t.column("album_artist", .text)
@@ -439,7 +440,6 @@ extension DatabaseManager {
     // MARK: - Create All Indices
     static func createIndices(in db: Database) throws {
         // Tracks table indices
-        try db.createIndexIfNotExists(name: "idx_tracks_folder_id", table: "tracks", columns: ["folder_id"])
         try db.createIndexIfNotExists(name: "idx_tracks_album_id", table: "tracks", columns: ["album_id"])
         try db.createIndexIfNotExists(name: "idx_tracks_artist", table: "tracks", columns: ["artist"])
         try db.createIndexIfNotExists(name: "idx_tracks_album", table: "tracks", columns: ["album"])
@@ -496,12 +496,7 @@ extension DatabaseManager {
         try db.createIndexIfNotExists(name: "idx_album_artists_album_id", table: "album_artists", columns: ["album_id"])
         try db.createIndexIfNotExists(name: "idx_album_artists_artist_id", table: "album_artists", columns: ["artist_id"])
         
-        // Composite index for primary artist lookups
-        try db.createIndexIfNotExists(
-            name: "idx_album_artists_primary",
-            table: "album_artists",
-            columns: ["role", "position", "album_id", "artist_id"]
-        )
+        try createLibraryLookupIndices(in: db)
 
         // Playlist tracks index
         try db.createIndexIfNotExists(name: "idx_playlist_tracks_playlist_id", table: "playlist_tracks", columns: ["playlist_id"])
@@ -530,6 +525,19 @@ extension DatabaseManager {
         Logger.info("Created column indices")
     }
     
+    static func createLibraryLookupIndices(in db: Database) throws {
+        try db.execute(sql: """
+            CREATE INDEX IF NOT EXISTS idx_album_artists_primary
+                ON album_artists(album_id, role, position, artist_id);
+            CREATE INDEX IF NOT EXISTS idx_playlist_tracks_track_id ON playlist_tracks(track_id);
+            CREATE INDEX IF NOT EXISTS idx_tracks_path_nocase ON tracks(path COLLATE NOCASE);
+            CREATE INDEX IF NOT EXISTS idx_tracks_duplicate_key ON tracks(duplicate_key);
+            CREATE INDEX IF NOT EXISTS idx_tracks_duplicate_play_count ON tracks(is_duplicate, play_count);
+            CREATE INDEX IF NOT EXISTS idx_tracks_duplicate_last_played ON tracks(is_duplicate, last_played_date);
+            CREATE INDEX IF NOT EXISTS idx_tracks_folder_duplicate ON tracks(folder_id, is_duplicate);
+            """)
+    }
+
     // MARK: - Seed Default Playlists
     static func seedDefaultPlaylists(in db: Database) throws {
         // Check if playlists table is empty (first time setup)

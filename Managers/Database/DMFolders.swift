@@ -143,19 +143,19 @@ extension DatabaseManager {
             self.scanStatusMessage = "Adding folders..."
         }
 
+        let candidates = urls.map { url -> Folder in
+            var folder = Folder(url: url, bookmarkData: bookmarkDataMap[url])
+            if let date = try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate {
+                folder.dateUpdated = date
+            }
+            return folder
+        }
         let addedFolders = try await dbQueue.write { db -> [Folder] in
             var folders: [Folder] = []
 
-            for url in urls {
-                let bookmarkData = bookmarkDataMap[url]
-                var folder = Folder(url: url, bookmarkData: bookmarkData)
-
-                // Get the file system modification date
-                if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
-                   let fsModDate = attributes[.modificationDate] as? Date {
-                    folder.dateUpdated = fsModDate
-                }
-
+            for folder in candidates {
+                let url = folder.url
+                let bookmarkData = folder.bookmarkData
                 // Check if folder already exists
                 if let existing = try Folder
                     .filter(Folder.Columns.path == url.path)
@@ -211,8 +211,6 @@ extension DatabaseManager {
             }
         }
         
-        // Wait for DB operations to finish before notifying scan completion
-        try? await dbQueue.writeWithoutTransaction { _ in }
         if !isInitialScan {
             await MainActor.run {
                 NotificationCenter.default.post(name: .libraryDataDidChange, object: nil)
@@ -253,10 +251,6 @@ extension DatabaseManager {
                     }
                 }
 
-                // Log the current state
-                let trackCountBefore = getTracksForFolder(folder.id ?? -1).count
-                Logger.info("Starting refresh for folder \(folder.name) with \(trackCountBefore) tracks")
-
                 ArtistParser.loadKnownArtists()
                 // Balanced unload on every exit path (success or throw) so the retain count
                 // can't leak or double-decrement a concurrent scan's data.
@@ -274,17 +268,7 @@ extension DatabaseManager {
                     globalScanState: globalScanState
                 )
 
-                // Log the result
-                let trackCountAfter = getTracksForFolder(folder.id ?? -1).count
-                Logger.info("Completed refresh for folder \(folder.name) with \(trackCountAfter) tracks (was \(trackCountBefore))")
-
-                // Post-scan: normalize compilation albums, update stats, detect duplicates, and clean up
-                try await normalizeCompilationAlbums()
-                try await dbQueue.write { db in
-                    try self.updateEntityStats(in: db)
-                }
-                await detectAndMarkDuplicates()
-                try await cleanupOrphanedData()
+                try await finishLibraryScan()
 
                 await MainActor.run {
                     self.isScanning = false
@@ -312,14 +296,11 @@ extension DatabaseManager {
     func removeFolder(_ folder: Folder, completion: @escaping (Result<Void, Error>) -> Void) {
         Task {
             do {
-                _ = try await dbQueue.write { db in
-                    // Delete the folder (cascades to tracks and junction tables)
-                    try folder.delete(db)
+                guard let id = folder.id else { throw DatabaseError.invalidFolderId }
+                try await dbQueue.write { db in
+                    try self.deleteFolderAndCleanupLocked(id, in: db)
                 }
-                
-                // Now run comprehensive cleanup for any orphaned data
-                try await cleanupOrphanedData()
-                
+
                 Logger.info("Removed folder '\(folder.name)' and cleaned up orphaned data")
                 
                 await MainActor.run {
@@ -362,18 +343,11 @@ extension DatabaseManager {
             hash = await FilesystemUtils.computeFolderHash(for: folder.url)
         }
         
+        let modified = try? folder.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         try await dbQueue.write { db in
             guard var folder = try Folder.fetchOne(db, key: folderId) else { return }
-            
-            // Get and store the file system's modification date
-            if let attributes = try? FileManager.default.attributesOfItem(atPath: folder.url.path),
-               let fsModDate = attributes[.modificationDate] as? Date {
-                folder.dateUpdated = fsModDate
-            } else {
-                // Fallback to current date if we can't get FS date
-                folder.dateUpdated = Date()
-            }
-            
+            folder.dateUpdated = modified ?? Date()
+
             // Store the calculated hash
             if let hash = hash {
                 folder.shasumHash = hash
@@ -398,11 +372,21 @@ extension DatabaseManager {
         return getTracksForFolder(folderId)
     }
     
+    /// All callers finish once per library operation, even when some folders failed.
+    private func finishLibraryScan() async throws {
+        try await normalizeCompilationAlbums()
+        try await cleanupOrphanedData()
+    }
+
+    @discardableResult
     func scanFoldersForTracks(
         _ folders: [Folder],
         showActivityInTray: Bool = true,
-        isInitialScan: Bool = false
-    ) async throws {
+        isInitialScan: Bool = false,
+        hardRefresh: Bool = false,
+        precomputedHashes: [Int64: String] = [:],
+        progress: GlobalScanState? = nil
+    ) async throws -> (refreshed: [String], failed: [String]) {
         let supportedExtensions = AudioFormat.supportedExtensions
         let totalFolders = folders.count
 
@@ -417,55 +401,54 @@ extension DatabaseManager {
 
         // Total file count is grown per-folder as each is enumerated, so we skip the
         // separate full-directory pre-count walk the progress bar used to need.
-        let globalScanState = GlobalScanState(totalFiles: 0, isInitialScan: isInitialScan)
+        let globalScanState = progress ?? GlobalScanState(totalFiles: 0, isInitialScan: isInitialScan)
         
         ArtistParser.loadKnownArtists()
         // Balanced unload on every exit path, including a throw from the post-scan steps below.
         defer { ArtistParser.unloadKnownArtists() }
 
-        var processedFolders = 0
-
+        var refreshed: [String] = []
+        var failed: [String] = []
         for folder in folders {
             do {
                 try await scanSingleFolder(
                     folder,
                     supportedExtensions: supportedExtensions,
+                    hardRefresh: hardRefresh,
+                    precomputedHash: folder.id.flatMap { precomputedHashes[$0] },
                     globalScanState: globalScanState
                 )
-                processedFolders += 1
+                refreshed.append(folder.name)
             } catch {
+                failed.append(folder.name)
                 Logger.error("Failed to scan folder \(folder.name): \(error)")
-                Task.detached { @MainActor in
-                    NotificationManager.shared.addMessage(.error, String(appLocalized: "Failed to scan folder '\(folder.name)'"))
+                if showActivityInTray {
+                    await MainActor.run {
+                        NotificationManager.shared.addMessage(.error, String(appLocalized: "Failed to scan folder '\(folder.name)'"))
+                    }
                 }
             }
-            
-            if processedFolders.isMultiple(of: 2) {
-                await Task.yield()
-            }
         }
 
-        // Post-scan: normalize compilation albums, update stats, detect duplicates, and clean up once for all folders
-        try await normalizeCompilationAlbums()
-        try await dbQueue.write { db in
-            try self.updateEntityStats(in: db)
+        try await finishLibraryScan()
+        if isInitialScan {
+            do { try await analyzeDatabase() }
+            catch { Logger.warning("Failed to analyze imported library: \(error)") }
         }
-        await detectAndMarkDuplicates()
-        try await cleanupOrphanedData()
-
-        await MainActor.run {
-            self.scanStatusMessage = String(appLocalized: "Scan complete")
-            if showActivityInTray {
+        if showActivityInTray {
+            let count = isInitialScan ? getTotalTrackCount() : 0
+            await MainActor.run {
+                self.scanStatusMessage = String(appLocalized: "Scan complete")
                 NotificationManager.shared.stopActivity()
+                let completionMessage = isInitialScan
+                    ? String(appLocalized: "Library scan complete: \(count) tracks found")
+                    : String(appLocalized: "Added \(totalFolders) folders to library")
+                NotificationManager.shared.addMessage(.info, completionMessage)
             }
-            
-            let completionMessage = isInitialScan
-                ? String(appLocalized: "Library scan complete: \(self.getTotalTrackCount()) tracks found")
-                : String(appLocalized: "Added \(totalFolders) folders to library")
-            NotificationManager.shared.addMessage(.info, completionMessage)
         }
+        return (refreshed, failed)
     }
-    
+
     func updateFolderTrackCount(_ folder: Folder) async throws {
         try await dbQueue.write { db in
             let count = try Track
@@ -508,8 +491,7 @@ extension DatabaseManager {
 
         // Pre-fetch the full records for every existing track in this folder in one
         // query, keyed by standardized path. The processing stage then compares and
-        // updates entirely from this dictionary — no per-file DB reads on the
-        // (serial) queue, which used to serialize the whole TaskGroup.
+        // updates entirely from this dictionary without per-file reads.
         let existingFullTracksByPath: [String: FullTrack] = try await dbQueue.read { db in
             let fullTracks = try FullTrack
                 .filter(FullTrack.Columns.folderId == folderId)
@@ -692,7 +674,7 @@ extension DatabaseManager {
         // in a single transaction, so a crash between the two can't leave dangling
         // parent rows pointing at nothing.
         try await dbQueue.write { db in
-            try deleteTracksAndCleanupLocked(trackIdsToRemove, in: db)
+            try deleteTracksAndCleanupLocked(trackIdsToRemove, in: db, deferStats: true)
             for track in tracksToRemove {
                 Logger.info("Removed track that no longer exists: \(track.url.lastPathComponent)")
             }

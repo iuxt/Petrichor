@@ -56,6 +56,7 @@ struct EntityDetailView: View {
     @State private var tracks: [Track] = []
     @State private var selectedTrackID: UUID?
     @State private var isLoading = true
+    @State private var trackLoadTask: Task<Void, Never>?
     @State private var artistBio: String?
     @State private var gradientColors: [Color] = []
     @State private var resolvedArtworkData: Data?
@@ -143,6 +144,7 @@ struct EntityDetailView: View {
             loadArtistImage(from: tracks)
         }
         .onDisappear {
+            trackLoadTask?.cancel()
             cancelArtistImageLoad()
         }
     }
@@ -515,19 +517,32 @@ extension EntityDetailView {
     private func loadTracks() {
         isLoading = true
 
-        let fetchedTracks: [Track]
-
-        // When pinnedItem is provided, use the unified pinned item track loader
-        if let pinnedItem = pinnedItem {
-            fetchedTracks = libraryManager.databaseManager.getTracksForPinnedItem(pinnedItem)
-        } else if entity is ArtistEntity {
-            fetchedTracks = libraryManager.databaseManager.getTracksForArtistEntity(entity.name)
-        } else if let albumEntity = entity as? AlbumEntity {
-            fetchedTracks = libraryManager.databaseManager.getTracksForAlbumEntity(albumEntity)
-        } else {
-            fetchedTracks = []
+        trackLoadTask?.cancel()
+        let database = libraryManager.databaseManager
+        let artist = (entity as? ArtistEntity)?.name
+        let album = entity as? AlbumEntity
+        let pin = pinnedItem
+        trackLoadTask = Task { @MainActor in
+            let (tracks, bio) = await Task.detached(priority: .userInitiated) {
+                let tracks: [Track]
+                if let pin {
+                    tracks = database.getTracksForPinnedItem(pin)
+                } else if let artist {
+                    tracks = database.getTracksForArtistEntity(artist)
+                } else if let album {
+                    tracks = database.getTracksForAlbumEntity(album)
+                } else {
+                    tracks = []
+                }
+                return (tracks, artist.flatMap { database.getArtistBio(for: $0) })
+            }.value
+            guard !Task.isCancelled else { return }
+            artistBio = bio
+            applyTracks(tracks)
         }
+    }
 
+    private func applyTracks(_ fetchedTracks: [Track]) {
         // Albums with full track numbering force disc/track ordering; everything
         // else follows the user's saved global sort.
         let hasCompleteAlbumOrdering = entity is AlbumEntity
@@ -548,13 +563,6 @@ extension EntityDetailView {
         }
 
         self.tracks = fetchedTracks
-
-        // Load artist bio for person entities (artists, album artists, composers)
-        if entity is ArtistEntity {
-            artistBio = libraryManager.databaseManager.getArtistBio(for: entity.name)
-        } else {
-            artistBio = nil
-        }
 
         loadArtistImage(from: fetchedTracks)
 
