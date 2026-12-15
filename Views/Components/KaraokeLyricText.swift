@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import QuartzCore
 import SwiftUI
 
 enum KaraokeFontWeight: Equatable {
@@ -98,26 +99,16 @@ struct KaraokeLyricText: View {
     }
 
     var body: some View {
-        // Let immersive word movement use the system animation cadence instead
-        // of limiting it to 30 fps. Color-only karaoke keeps its lower cadence.
         let finished = line.endTime.map { sampleTime >= $0 } ?? false
-        TimelineView(.animation(minimumInterval: usesWordLift && !reduceMotion ? nil : 1.0 / 30.0,
-                                paused: !isPlaying || finished)) { _ in
-            let renderTime = anchor.time(at: clock.now, upperBound: line.endTime)
-            KaraokeTextRepresentable(
-                line: line,
-                fillFractions: KaraokeTiming.fillFractions(for: line, at: renderTime) ?? [],
-                fontName: fontName,
-                fontSize: fontSize,
-                fontWeight: fontWeight,
-                activeColor: activeColor,
-                inactiveColor: inactiveColor,
-                lineLimit: lineLimit,
-                lineSpacing: lineSpacing,
-                textAlignment: textAlignment,
-                usesWordLift: usesWordLift,
-                reduceMotion: reduceMotion
-            )
+        Group {
+            if usesWordLift && !reduceMotion {
+                // Update the AppKit renderer directly on each display refresh.
+                renderer(displayAnchor: isPlaying && !finished ? anchor : nil)
+            } else {
+                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying || finished)) { _ in
+                    renderer(displayAnchor: nil)
+                }
+            }
         }
         .onChange(of: sampleTime) { _, newTime in resetAnchor(time: newTime, playing: isPlaying) }
         .onChange(of: isPlaying) { _, playing in
@@ -128,6 +119,25 @@ struct KaraokeLyricText: View {
         .accessibilityLabel(Text(line.text))
     }
 
+    private func renderer(displayAnchor: KaraokePlaybackTimeAnchor?) -> some View {
+        let renderTime = anchor.time(at: clock.now, upperBound: line.endTime)
+        return KaraokeTextRepresentable(
+            line: line,
+            fillFractions: KaraokeTiming.fillFractions(for: line, at: renderTime) ?? [],
+            displayAnchor: displayAnchor,
+            fontName: fontName,
+            fontSize: fontSize,
+            fontWeight: fontWeight,
+            activeColor: activeColor,
+            inactiveColor: inactiveColor,
+            lineLimit: lineLimit,
+            lineSpacing: lineSpacing,
+            textAlignment: textAlignment,
+            usesWordLift: usesWordLift,
+            reduceMotion: reduceMotion
+        )
+    }
+
     private func resetAnchor(time: TimeInterval, playing: Bool) {
         anchor = KaraokePlaybackTimeAnchor(sampleTime: time, sampleInstant: clock.now, isPlaying: playing)
     }
@@ -136,6 +146,7 @@ struct KaraokeLyricText: View {
 private struct KaraokeTextRepresentable: NSViewRepresentable {
     let line: LyricLine
     let fillFractions: [Double]
+    let displayAnchor: KaraokePlaybackTimeAnchor?
     let fontName: String?
     let fontSize: CGFloat
     let fontWeight: KaraokeFontWeight
@@ -155,6 +166,10 @@ private struct KaraokeTextRepresentable: NSViewRepresentable {
 
     func updateNSView(_ nsView: KaraokeTextRendererView, context: Context) {
         update(nsView)
+    }
+
+    static func dismantleNSView(_ nsView: KaraokeTextRendererView, coordinator: ()) {
+        nsView.setDisplayAnchor(nil)
     }
 
     func sizeThatFits(
@@ -182,6 +197,7 @@ private struct KaraokeTextRepresentable: NSViewRepresentable {
             usesWordLift: usesWordLift,
             reduceMotion: reduceMotion
         )
+        view.setDisplayAnchor(displayAnchor)
     }
 }
 
@@ -317,6 +333,37 @@ final class KaraokeTextRendererView: NSView {
     private var glyphClusters: [KaraokeGlyphCluster]?
     private var wordImages: [NSRange: [WordFragment]] = [:]
     private var needsGlyphClusterRebuild = true
+
+    private var displayAnchor: KaraokePlaybackTimeAnchor?
+    private var wordDisplayLink: CADisplayLink?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        setDisplayAnchor(displayAnchor)
+    }
+
+    func setDisplayAnchor(_ anchor: KaraokePlaybackTimeAnchor?) {
+        displayAnchor = anchor
+        guard window != nil, anchor?.isPlaying == true, fillFractions.contains(where: { $0 < 1 }) else {
+            wordDisplayLink?.invalidate()
+            wordDisplayLink = nil
+            return
+        }
+        guard wordDisplayLink == nil else { return }
+        let link = displayLink(target: self, selector: #selector(refreshWordProgress(_:)))
+        link.add(to: .main, forMode: .common)
+        wordDisplayLink = link
+    }
+
+    @objc private func refreshWordProgress(_ link: CADisplayLink) {
+        guard let displayAnchor else { return }
+        let time = displayAnchor.time(at: ContinuousClock.now, upperBound: line.endTime)
+        let fractions = KaraokeTiming.fillFractions(for: line, at: time) ?? []
+        guard fractions != fillFractions else { return }
+        fillFractions = fractions
+        needsDisplay = true
+        if fractions.allSatisfy({ $0 >= 1 }) { setDisplayAnchor(nil) }
+    }
 
     override var isFlipped: Bool { true }
 

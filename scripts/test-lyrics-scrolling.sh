@@ -43,6 +43,19 @@ cat >> "$tmp_dir/main.swift" <<'SWIFT'
     return nil
 }
 
+func checkImmersiveMotion() {
+    let motion = ImmersiveLyricsScrollAnimation.timeline
+    let samples = (0...240).map { motion.value(time: motion.duration * Double($0) / 240) }
+    let peak = samples.firstIndex(of: samples.max()!)!
+    let landing = samples[peak...].firstIndex(of: samples[peak...].min()!)!
+    precondition(samples[peak] > 1, "The row should pass its target on the way up")
+    precondition((0.97..<1).contains(samples[landing]), "The drop should allow a small upward return")
+    precondition(samples[landing...].elementsEqual(samples[landing...].sorted()),
+                 "The row should settle without another bounce")
+    precondition(abs(samples[240] - 1) < 0.00001 && samples[240] - samples[239] < 0.0001,
+                 "The row should slow to rest at the target")
+}
+
 @MainActor func checkScrolling(immersive: Bool) {
     let player = PlaybackManager()
     let lines = (0..<50).map { index in
@@ -99,6 +112,7 @@ cat >> "$tmp_dir/main.swift" <<'SWIFT'
 
 MainActor.assumeIsolated {
     _ = NSApplication.shared
+    checkImmersiveMotion()
     checkScrolling(immersive: true)
     checkScrolling(immersive: false)
 }

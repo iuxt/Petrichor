@@ -594,10 +594,17 @@ private struct TrackLyricsDisplay: View {
     @State private var currentLineIndex = -1
     @State private var scrollIndex = -1
     @State private var isBrowsing = false
-    @State private var sampledPlaybackTime: TimeInterval = 0
-    @State private var lastScrolledTrackID: UUID?
-    @State private var immersiveScrollDisplacement: CGFloat = 0
+    @State private var updates = RowUpdates()
     @StateObject private var boundaryScheduler = KaraokeLineBoundaryScheduler()
+
+    // Track reads per row so playback samples only refresh active karaoke
+    // and duet rows, and scroll compensation only refreshes nearby rows.
+    @MainActor @Observable
+    final class RowUpdates {
+        var sampledPlaybackTime: TimeInterval = 0
+        var lastScrolledTrackID: UUID?
+        var immersiveScrollDisplacement: CGFloat = 0
+    }
 
     // MARK: - Lyrics Content with Conditional Synced Highlight
     var body: some View {
@@ -622,9 +629,9 @@ private struct TrackLyricsDisplay: View {
         }
         .onReceive(playbackManager.playbackProgressState.$currentTime) { newTime in
             guard hasTimedLyrics else { return }
-            let crossed = boundaryScheduler.crossesBoundary(from: sampledPlaybackTime, to: newTime)
+            let crossed = boundaryScheduler.crossesBoundary(from: updates.sampledPlaybackTime, to: newTime)
             if crossed || isKaraokeLyrics {
-                sampledPlaybackTime = newTime
+                updates.sampledPlaybackTime = newTime
             }
             if crossed { updateCurrentLine(for: newTime) }
             resetLineBoundarySchedule(at: newTime)
@@ -643,28 +650,29 @@ private struct TrackLyricsDisplay: View {
                 ForEach(lyricLines.indices, id: \.self) { index in
                     let distance = abs(index - max(0, scrollIndex))
                     let appliesMotion = usesImmersiveStyle && hasTimedLyrics && !isBrowsing && distance <= motionRange
+                    let displacement = appliesMotion ? updates.immersiveScrollDisplacement : 0
                     lyricRow(line: lyricLines[index], index: index, contentWidth: contentWidth,
                              appliesMotion: appliesMotion)
                         // Compensate for the native scroll immediately, then let
-                        // each row catch up with a single overshoot.
+                        // each row catch up and settle into place.
                         // The anchor stays outside these transforms so wrapping
                         // and duet rows are measured at their layout positions.
                         // Keep the motion transaction out of text highlighting
                         // and karaoke timing.
                         .transaction { $0.animation = nil }
-                        .modifier(ImmersiveLyricsRowMotion(
-                            displacement: usesImmersiveStyle ? immersiveScrollDisplacement : 0
-                        ))
+                        .modifier(ImmersiveLyricsRowMotion(displacement: displacement))
+                        // Entering the motion range must not animate from the start of the song.
+                        .animation(nil, value: appliesMotion)
                         .animation(appliesMotion && !reduceMotion
-                            ? Animation.timingCurve(0.22, 0, 0.24, 1.44, duration: 0.74)
+                            ? Animation(ImmersiveLyricsScrollAnimation())
                                 .delay(Double(min(4, distance)) * 0.06)
-                            : nil, value: immersiveScrollDisplacement)
+                            : nil, value: displacement)
                         .background {
                             if hasTimedLyrics, !isBrowsing, max(0, scrollIndex) == index, let lyricsTrackID {
                                 LyricsScrollAnchor(
                                     trackID: lyricsTrackID,
                                     lineIndex: scrollIndex,
-                                    animated: scrollIndex >= 0 && !reduceMotion && lastScrolledTrackID == lyricsTrackID,
+                                    animated: scrollIndex >= 0 && !reduceMotion && updates.lastScrolledTrackID == lyricsTrackID,
                                     duration: LyricsScrollTiming.compactDuration(lines: lyricLines, index: scrollIndex),
                                     viewportAnchor: usesImmersiveStyle ? 0.4 : 0.5,
                                     usesRowMotion: usesImmersiveStyle
@@ -672,9 +680,9 @@ private struct TrackLyricsDisplay: View {
                                     var transaction = Transaction(animation: nil)
                                     transaction.disablesAnimations = !animatesRows
                                     withTransaction(transaction) {
-                                        immersiveScrollDisplacement += displacement
+                                        updates.immersiveScrollDisplacement += displacement
                                     }
-                                    lastScrolledTrackID = lyricsTrackID
+                                    updates.lastScrolledTrackID = lyricsTrackID
                                 }
                             }
                         }
@@ -752,7 +760,7 @@ private struct TrackLyricsDisplay: View {
 
     private func lyricRowContent(line: LyricLine, index: Int, contentWidth: CGFloat, appliesMotion: Bool) -> some View {
         let isCurrent = hasTimedLyrics && (currentLineIndex == index ||
-            (line.duetSide != nil && line.isActive(at: sampledPlaybackTime)))
+            (line.duetSide != nil && line.isActive(at: updates.sampledPlaybackTime)))
         let alignment: Alignment = usesImmersiveStyle && line.duetSide == nil ? .leading : line.frameAlignment
         let textAlignment: TextAlignment = usesImmersiveStyle && line.duetSide == nil ? .leading : line.swiftUITextAlignment
         let horizontalPadding: CGFloat = usesSidePanelStyle ? 12 : 0
@@ -764,7 +772,7 @@ private struct TrackLyricsDisplay: View {
             if isCurrent, line.timingSegments?.isEmpty == false {
                 KaraokeLyricText(
                     line: line,
-                    sampleTime: sampledPlaybackTime,
+                    sampleTime: updates.sampledPlaybackTime,
                     isPlaying: playbackManager.isPlaying,
                     fontName: fontName,
                     fontSize: fontSize,
@@ -841,9 +849,9 @@ private struct TrackLyricsDisplay: View {
 
     private func refreshPlaybackSample() {
         boundaryScheduler.setLines(hasTimedLyrics ? lyricLines : [])
-        sampledPlaybackTime = playbackManager.playbackProgressState.currentTime
-        updateCurrentLine(for: sampledPlaybackTime)
-        resetLineBoundarySchedule(at: sampledPlaybackTime)
+        updates.sampledPlaybackTime = playbackManager.playbackProgressState.currentTime
+        updateCurrentLine(for: updates.sampledPlaybackTime)
+        resetLineBoundarySchedule(at: updates.sampledPlaybackTime)
     }
 
     /// Determine the current lyric line based on playback time.
@@ -877,7 +885,7 @@ private struct TrackLyricsDisplay: View {
             sampleTime: sampleTime,
             isPlaying: playbackManager.isPlaying
         ) { boundaryTime in
-            sampledPlaybackTime = boundaryTime
+            updates.sampledPlaybackTime = boundaryTime
             updateCurrentLine(for: boundaryTime)
         }
     }
@@ -890,10 +898,10 @@ private struct TrackLyricsDisplay: View {
         let transitionTime = boundaryScheduler.transition(
             isPlaying: isPlaying
         ) { boundaryTime in
-            sampledPlaybackTime = boundaryTime
+            updates.sampledPlaybackTime = boundaryTime
             updateCurrentLine(for: boundaryTime)
         }
-        sampledPlaybackTime = transitionTime
+        updates.sampledPlaybackTime = transitionTime
         updateCurrentLine(for: transitionTime)
     }
 }
@@ -961,6 +969,23 @@ private struct ImmersiveLyricsRowMotion: AnimatableModifier {
 
     func body(content: Content) -> some View {
         content.offset(y: displacement - animatedDisplacement)
+    }
+}
+
+private struct ImmersiveLyricsScrollAnimation: CustomAnimation {
+    // Ease into each change of direction and finish the small upward return at rest.
+    static let timeline = KeyframeTimeline(initialValue: 0.0) {
+        CubicKeyframe(0.60, duration: 0.20, startVelocity: 0, endVelocity: 3.5)
+        CubicKeyframe(1.084, duration: 0.34, startVelocity: 3.5, endVelocity: 0)
+        CubicKeyframe(0.986, duration: 0.31, startVelocity: 0, endVelocity: 0)
+        CubicKeyframe(1.0, duration: 0.23, startVelocity: 0, endVelocity: 0)
+    }
+
+    func animate<V: VectorArithmetic>(
+        value: V, time: TimeInterval, context: inout AnimationContext<V>
+    ) -> V? {
+        guard time < Self.timeline.duration else { return nil }
+        return value.scaled(by: Self.timeline.value(time: time))
     }
 }
 
