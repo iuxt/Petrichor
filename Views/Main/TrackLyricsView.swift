@@ -636,7 +636,7 @@ private struct TrackLyricsDisplay: View {
         let contentWidth = max(1, viewportSize.width - horizontalPadding * 2)
 
         // Keep the full layout for accurate long-distance seeks, but limit the
-        // spring and focus effects to rows near the visible area.
+        // motion and focus effects to rows near the visible area.
         let motionRange = Int(viewportSize.height / max(1, fontSize * 2)) + 2
         return ScrollView {
             VStack(spacing: usesImmersiveStyle ? fontSize * 0.85 : (usesSidePanelStyle ? 6 : fontSize * 0.7)) {
@@ -646,17 +646,17 @@ private struct TrackLyricsDisplay: View {
                     lyricRow(line: lyricLines[index], index: index, contentWidth: contentWidth,
                              appliesMotion: appliesMotion)
                         // Compensate for the native scroll immediately, then let
-                        // each row's visual position catch up with a spring.
+                        // each row catch up with a single overshoot.
                         // The anchor stays outside these transforms so wrapping
                         // and duet rows are measured at their layout positions.
-                        // Keep the spring transaction out of text highlighting
+                        // Keep the motion transaction out of text highlighting
                         // and karaoke timing.
                         .transaction { $0.animation = nil }
                         .modifier(ImmersiveLyricsRowMotion(
                             displacement: usesImmersiveStyle ? immersiveScrollDisplacement : 0
                         ))
                         .animation(appliesMotion && !reduceMotion
-                            ? Animation.spring(response: 0.82, dampingFraction: 0.62, blendDuration: 0.16)
+                            ? Animation.timingCurve(0.22, 0, 0.24, 1.44, duration: 0.74)
                                 .delay(Double(min(4, distance)) * 0.06)
                             : nil, value: immersiveScrollDisplacement)
                         .background {
@@ -667,7 +667,7 @@ private struct TrackLyricsDisplay: View {
                                     animated: scrollIndex >= 0 && !reduceMotion && lastScrolledTrackID == lyricsTrackID,
                                     duration: LyricsScrollTiming.compactDuration(lines: lyricLines, index: scrollIndex),
                                     viewportAnchor: usesImmersiveStyle ? 0.4 : 0.5,
-                                    usesRowSpring: usesImmersiveStyle
+                                    usesRowMotion: usesImmersiveStyle
                                 ) { displacement, animatesRows in
                                     var transaction = Transaction(animation: nil)
                                     transaction.disablesAnimations = !animatesRows
@@ -944,7 +944,7 @@ private struct LyricsSourcePreferenceKey: PreferenceKey {
 
 /// Keep the immediate layout compensation separate from the interpolated
 /// displacement. Two opposing offset modifiers can collapse to zero before
-/// SwiftUI animates them; this modifier preserves the row's spring motion.
+/// SwiftUI animates them; this modifier preserves the row's motion.
 private struct ImmersiveLyricsRowMotion: AnimatableModifier {
     let displacement: CGFloat
     private var animatedDisplacement: CGFloat
@@ -972,7 +972,7 @@ private struct LyricsScrollAnchor: NSViewRepresentable {
     let animated: Bool
     let duration: Double
     var viewportAnchor: CGFloat = 0.5
-    var usesRowSpring = false
+    var usesRowMotion = false
     let onScroll: (_ displacement: CGFloat, _ animatesRows: Bool) -> Void
 
     func makeNSView(context: Context) -> LyricsScrollAnchorView {
@@ -1046,10 +1046,10 @@ private final class LyricsScrollAnchorView: NSView {
         let shouldAnimate = target.animated && !viewportChanged
             && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             && abs(displacement) < clipView.bounds.height * 0.75
-        if target.usesRowSpring {
+        if target.usesRowMotion {
             target.onScroll(displacement, shouldAnimate)
         }
-        if !target.usesRowSpring && shouldAnimate {
+        if !target.usesRowMotion && shouldAnimate {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = target.duration
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -1059,7 +1059,7 @@ private final class LyricsScrollAnchorView: NSView {
             clipView.scroll(to: origin)
             scrollView.reflectScrolledClipView(clipView)
         }
-        if !target.usesRowSpring { target.onScroll(0, false) }
+        if !target.usesRowMotion { target.onScroll(0, false) }
     }
 }
 

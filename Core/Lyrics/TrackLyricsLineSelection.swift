@@ -26,7 +26,7 @@ enum TrackLyricsLineSelection {
 }
 
 enum LyricsScrollTiming {
-    /// Only compact views adapt to the next boundary. Immersive rows use a fixed spring.
+    /// Only compact views adapt to the next boundary. Immersive rows use a fixed duration.
     static func compactDuration(lines: [LyricLine], index: Int) -> TimeInterval {
         guard lines.indices.contains(index) else { return 0.16 }
         let line = lines[index]
