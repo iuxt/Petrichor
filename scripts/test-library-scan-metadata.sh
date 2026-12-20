@@ -28,6 +28,10 @@ full=full.replace('Identifiable, Equatable, Hashable,','Identifiable,')
 (out/'FullTrack.swift').write_text(full)
 folder=Path('Models/Core/Folder.swift').read_text().split('    // MARK: - Associations')[0]+'}\n'
 (out/'Folder.swift').write_text(folder)
+genreModels = ''.join(
+    Path('Models/Core/'+model+'.swift').read_text().split('    // MARK: - Associations')[0]+'}\n'
+    for model in ['TrackGenre','Genre']
+)
 meta=Path('Core/Metadata/MetadataEngine.swift').read_text();meta=meta[meta.index('struct TrackMetadata'):meta.index('// MARK: - Metadata Reader')]
 s='''import Foundation
 import GRDB
@@ -46,10 +50,9 @@ enum DatabaseError:Error {case invalidTrackId;case scanFailed(String)}
  enum Level {case warning}
  func addMessage(_ level:Level,_ message:String) {}
 }
-class ScanLookupCache {var affectedAlbumIDs = Set<Int64>()}
+class ScanLookupCache {var affectedAlbumIDs = Set<Int64>(); var genres: [String: Genre] = [:]}
 struct TrackArtist:Codable,FetchableRecord,PersistableRecord {static let databaseTableName="track_artists";var track_id:Int64;enum Columns {static let trackId=Column("track_id")}}
-struct TrackGenre:Codable,FetchableRecord,PersistableRecord {static let databaseTableName="track_genres";var track_id:Int64;enum Columns {static let trackId=Column("track_id")}}
-'''+meta+method('Managers/Database/DMFolders.swift','actor ScanState {')+method('Managers/Database/DatabaseManager.swift','enum TrackProcessResult {')+'''
+'''+genreModels+meta+method('Managers/Database/DMFolders.swift','actor ScanState {')+method('Managers/Database/DatabaseManager.swift','enum TrackProcessResult {')+'''
 enum MetadataEngine {
  static var result:TrackMetadata!
  static var reads=0
@@ -63,16 +66,25 @@ class DatabaseManager {
  func processTrackAlbum(_ track:inout FullTrack,in db:Database,cache:ScanLookupCache?) throws {
   if track.album != "Unknown Album" {track.albumId=1}
  }
- func processTrackArtists(_ track:FullTrack,in db:Database,cache:ScanLookupCache?) throws {}
- func processTrackGenres(_ track:FullTrack,in db:Database,cache:ScanLookupCache?) throws {}
+ func processTrackArtists(_ track:FullTrack,in db:Database,cache:ScanLookupCache?) throws {
+  try db.execute(sql:"INSERT INTO track_artists(track_id) VALUES (?)",arguments:[track.trackId])
+ }
+ func duplicateKeys(for ids:[Int64],in db:Database) throws -> Set<String> { [] }
+ func refreshDuplicateGroups(keys:Set<String>,in db:Database,returningTracks:Bool) throws {}
+ var rebuilt = Set<Int64>()
+ func refreshScannedAlbumMetadata(in db:Database,cache:ScanLookupCache) throws {rebuilt=cache.affectedAlbumIDs}
 '''
+s+=method('Managers/Database/DMNormalization.swift','    func processTrackGenres(')
+s+=method('Managers/Database/DMNormalization.swift','    private func findOrCreateGenre(')
 s+=method('Managers/Database/DMMetadata.swift','    func applyMetadataToTrack(')
 s+=method('Managers/Database/DMMetadata.swift','    func updateTrackIfNeeded(')
 s+=method('Managers/Database/DMTrackProcessing.swift','    func processUpdatedTrack(')
+s+=method('Managers/Database/DMTrackProcessing.swift','    func processNewTrack(')
+s+=method('Managers/Database/DMTrackProcessing.swift','    private func saveScannedTracks(').replace('private ', '', 1)
 s+=method('Managers/Database/DMTrackProcessing.swift','    private func processFile(').replace('private ', '', 1)
 s+=method('Managers/Database/DMFolders.swift','    private func finalizeScan(').replace('private ', '', 1)
 s+=method('Managers/Database/DMFolders.swift','    private func invalidateFolderScanHash(')
-(out/'Support.swift').write_text(s+'}\n')
+(out/'Support.swift').write_text(s+'}\n'+method('Managers/Database/DatabaseManager.swift','extension Array where Element: Hashable'))
 PY
 cat > "$test_dir/Main.swift" <<'SWIFT'
 import Foundation
@@ -105,7 +117,7 @@ import GRDB
      if name=="id" {t.primaryKey("id",.integer)} else {t.column(name)}
     }
    }
-   try sql.execute(sql:"CREATE TABLE track_artists(track_id INTEGER);CREATE TABLE track_genres(track_id INTEGER);")
+   try sql.execute(sql:"CREATE TABLE track_artists(track_id INTEGER);CREATE TABLE track_genres(track_id INTEGER,genre_id INTEGER,PRIMARY KEY(track_id,genre_id));")
    try sql.execute(sql:"CREATE TABLE folders(id INTEGER PRIMARY KEY,name TEXT,path TEXT,track_count INTEGER,date_added DATETIME,date_updated DATETIME,bookmark_data BLOB,shasum_hash TEXT)")
    try sql.execute(sql:"INSERT INTO folders VALUES (1,'Music','/Music',1,1000,1000,NULL,'previous-hash')")
    try old.insert(sql)
@@ -142,6 +154,51 @@ import GRDB
   let (_,newFailure)=await db.processFile(url,folderId:1)
   guard case .failed=newFailure else {preconditionFailure("Unreadable new file must not be imported")}
   print("Scan metadata: removed tags, history preservation, failed-read protection and unchanged-file retry passed")
+
+  // Fail after both the track and its artist link have changed. A subsequent
+  // success must recreate the genre rolled back with the failed insert.
+  try await queue.write { sql in
+   try sql.execute(sql:"""
+    CREATE TABLE genres(id INTEGER PRIMARY KEY,name TEXT UNIQUE);
+    INSERT INTO genres VALUES(1,'Old');
+    INSERT INTO track_genres VALUES(1,1);
+    UPDATE folders SET shasum_hash='previous-hash';
+    ALTER TABLE track_artists ADD COLUMN original INTEGER DEFAULT 0;
+    ALTER TABLE track_genres ADD COLUMN original INTEGER DEFAULT 0;
+    UPDATE track_artists SET original=1;
+    UPDATE track_genres SET original=1;
+    CREATE TRIGGER reject_genre BEFORE INSERT ON track_genres
+    WHEN (SELECT title FROM tracks WHERE id=NEW.track_id) LIKE 'Fail%'
+    BEGIN SELECT RAISE(ABORT, 'injected genre failure'); END;
+    """)
+  }
+  var update=saved
+  update.title="Fail update"; update.genre="Pop"
+  let folderURL=url.deletingLastPathComponent()
+  var bad=FullTrack(url:folderURL.appendingPathComponent("Fail insert.flac"))
+  var good=FullTrack(url:folderURL.appendingPathComponent("Good.flac"))
+  bad.genre="Pop"; good.genre="Pop/Pop"; good.album="New album"
+  let writeState=ScanState()
+  let added=try await db.saveScannedTracks([(update,fresh),(bad,fresh),(good,fresh)],scanState:writeState)
+  let failures=await writeState.getFailedFiles()
+  guard added==1 && failures.map(\.url)==[url,bad.url] && db.rebuilt==[1] else {
+   throw DatabaseError.scanFailed("Unexpected writes: \(added) added, \(failures)")
+  }
+  precondition(failures.allSatisfy { String(describing:$0.error).contains("injected genre failure") })
+  try await db.finalizeScan(folderId:1,folder:folder,precomputedHash:"current-hash",scanState:writeState)
+  try await queue.read { sql in
+   let titles=try String.fetchAll(sql,sql:"SELECT title FROM tracks ORDER BY id")
+   precondition(titles==["scan-test","Good"])
+   for table in ["track_artists","track_genres"] {
+    let ids=try Int.fetchAll(sql,sql:"SELECT track_id FROM \(table) ORDER BY track_id")
+    let original=try Int.fetchOne(sql,sql:"SELECT original FROM \(table) WHERE track_id=1")
+    precondition(ids==[1,2] && original==1)
+   }
+   let genres=try String.fetchAll(sql,sql:"SELECT name FROM track_genres JOIN genres ON id=genre_id ORDER BY track_id")
+   let after=try Folder.fetchOne(sql,key:1)!
+   precondition(genres==["Old","Pop"] && after.shasumHash==nil && db.completedScans==1)
+  }
+  print("Scan writes: failed inserts and updates roll back independently, preserve links and invalidate hash")
  }
 }
 SWIFT

@@ -477,8 +477,8 @@ struct HomeView: View {
         case .artists:
             return libraryManager.artistEntities.first { $0.name == value }
         case .albums:
-            if let id = item.albumId, let album = libraryManager.albumEntities.first(where: { $0.albumId == id }) {
-                return album
+            if let id = item.albumId {
+                return libraryManager.albumEntities.first { $0.albumId == id }
             }
             return libraryManager.albumEntities.first { $0.name == value }
         case .albumArtists, .composers:

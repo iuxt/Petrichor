@@ -556,6 +556,22 @@ extension DatabaseManager {
         }
     }
 
+    /// Manual merges preserve file tags, so a menu may still refer to an old name.
+    func canonicalArtistName(forAlias name: String) async -> String? {
+        do {
+            return try await dbQueue.read { db in
+                try String.fetchOne(db, sql: """
+                    SELECT a.name FROM artist_aliases alias
+                    JOIN artists a ON a.id = alias.canonical_artist_id
+                    WHERE alias.normalized_alias = ?
+                    """, arguments: [ArtistParser.normalizeArtistName(name)])
+            }
+        } catch {
+            Logger.error("Failed to resolve artist alias: \(error)")
+            return nil
+        }
+    }
+
     /// Get artist ID by name
     func getArtistId(for artistName: String) -> Int64? {
         do {

@@ -10,13 +10,18 @@ extension LibraryManager {
     }
 
     @MainActor
-    func finishMetadataEditRefresh() async {
+    func reloadTrackCaches() async {
         let databaseManager = databaseManager
         let reloadedTracks = await Task.detached {
             databaseManager.getAllTracks()
         }.value
         tracks = reloadedTracks
         updateSearchResults()
+    }
+
+    @MainActor
+    func finishMetadataEditRefresh() async {
+        await reloadTrackCaches()
         refreshLibraryCategories()
         refreshEntities(notify: false)
         await entityLoadTask?.value

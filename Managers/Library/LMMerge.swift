@@ -129,6 +129,12 @@ extension LibraryManager {
             }
 
             pendingMergeRequest = nil
+            if request.kind == .album {
+                // A title change can join or split duplicate groups.
+                refreshDiscoverTracks()
+                await reloadTrackCaches()
+                await discoverLoadTask?.value
+            }
             refreshEntities(notify: false)
             await entityLoadTask?.value
             refreshLibraryCategories()

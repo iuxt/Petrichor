@@ -32,7 +32,7 @@ enum TrackContextMenu {
         items.append(.divider)
         
         // Add "Go to" submenu
-        items.append(createGoToMenu(for: track))
+        items.append(createGoToMenu(for: track, database: playlistManager.libraryManager?.databaseManager))
         
         items.append(.divider)
         
@@ -114,7 +114,7 @@ enum TrackContextMenu {
         items.append(.divider)
         
         // Add "Go to" submenu
-        items.append(createGoToMenu(for: track))
+        items.append(createGoToMenu(for: track, database: playlistManager.libraryManager?.databaseManager))
         
         items.append(.divider)
         
@@ -277,14 +277,15 @@ enum TrackContextMenu {
         return alert.runModal() == .alertFirstButtonReturn
     }
     
-    private static func createGoToMenu(for track: Track) -> ContextMenuItem {
+    private static func createGoToMenu(for track: Track, database: DatabaseManager?) -> ContextMenuItem {
         var goToItems: [ContextMenuItem] = []
         
         for filterType in LibraryFilterType.allCases {
             if filterType.usesMultiArtistParsing {
                 goToItems.append(contentsOf: createMultiValueFilterItems(
                     for: track,
-                    filterType: filterType
+                    filterType: filterType,
+                    database: database
                 ))
             } else {
                 goToItems.append(createSingleValueFilterItem(
@@ -299,7 +300,8 @@ enum TrackContextMenu {
     
     private static func createMultiValueFilterItems(
         for track: Track,
-        filterType: LibraryFilterType
+        filterType: LibraryFilterType,
+        database: DatabaseManager?
     ) -> [ContextMenuItem] {
         let value = filterType.getValue(from: track)
         let parsedValues = ArtistParser.parse(value, unknownPlaceholder: filterType.unknownPlaceholder)
@@ -308,7 +310,7 @@ enum TrackContextMenu {
             var subItems: [ContextMenuItem] = []
             for parsedValue in parsedValues {
                 subItems.append(.button(title: parsedValue) {
-                    postGoToNotification(filterType: filterType, filterValue: parsedValue)
+                    postGoToNotification(filterType: filterType, filterValue: parsedValue, database: database)
                 })
             }
             return [
@@ -319,7 +321,7 @@ enum TrackContextMenu {
             return [
                 // swiftlint:disable:next localized_context_menu_title - dynamic filter category and value
                 .button(title: "\(filterType.pluralDisplayName): \(filterType.localizedDisplay(displayValue))") {
-                    postGoToNotification(filterType: filterType, filterValue: displayValue)
+                    postGoToNotification(filterType: filterType, filterValue: displayValue, database: database)
                 }
             ]
         }
@@ -339,11 +341,21 @@ enum TrackContextMenu {
         }
     }
     
-    private static func postGoToNotification(filterType: LibraryFilterType, filterValue: String, albumId: Int64? = nil) {
-        NotificationCenter.default.post(
-            name: .goToLibraryFilter,
-            object: LibraryFilterRequest(filterType: filterType, value: filterValue, albumId: albumId)
-        )
+    private static var pendingNavigation: Task<Void, Never>?
+
+    private static func postGoToNotification(
+        filterType: LibraryFilterType, filterValue: String, albumId: Int64? = nil, database: DatabaseManager? = nil
+    ) {
+        pendingNavigation?.cancel()
+        pendingNavigation = Task {
+            let alias = filterValue == filterType.unknownPlaceholder
+                ? nil : await database?.canonicalArtistName(forAlias: filterValue)
+            guard !Task.isCancelled else { return }
+            NotificationCenter.default.post(
+                name: .goToLibraryFilter,
+                object: LibraryFilterRequest(filterType: filterType, value: alias ?? filterValue, albumId: albumId)
+            )
+        }
     }
     
     private static func createPlaylistItems(

@@ -62,57 +62,23 @@ extension DatabaseManager {
                 return chunkResults
             }
             
-            var processResults = (
-                new: [(FullTrack, TrackMetadata)](),
-                update: [(FullTrack, TrackMetadata)](),
-                skipped: 0
-            )
-            
+            var additions: [(FullTrack, TrackMetadata)] = []
+            var updates: [(FullTrack, TrackMetadata)] = []
             for (url, trackResult) in results {
                 switch trackResult {
                 case let .new(track, metadata):
-                    processResults.new.append((track, metadata))
+                    additions.append((track, metadata))
                 case let .update(track, metadata):
-                    processResults.update.append((track, metadata))
+                    updates.append((track, metadata))
                 case .skipped:
-                    processResults.skipped += 1
+                    continue
                 case .failed(let error):
-                    processResults.skipped += 1
                     await scanState?.addFailedFiles([(url: url, error: error)])
                 }
             }
-            
-            if !processResults.new.isEmpty || !processResults.update.isEmpty {
-                try await dbQueue.write { [processResults] db in
-                    let cache = ScanLookupCache()
-                    let ids = processResults.update.compactMap { $0.0.trackId }
-                    var keys = try self.duplicateKeys(for: ids, in: db)
 
-                    for (track, metadata) in processResults.new {
-                        keys.insert(track.duplicateKey)
-                        do {
-                            try self.processNewTrack(track, metadata: metadata, in: db, cache: cache)
-                        } catch {
-                            Logger.error("Failed to add new track \(track.title): \(error)")
-                        }
-                    }
-
-                    for (track, _) in processResults.update {
-                        keys.insert(track.duplicateKey)
-                        do {
-                            try self.processUpdatedTrack(track, in: db, cache: cache)
-                        } catch {
-                            Logger.error("Failed to update track \(track.title): \(error)")
-                        }
-                    }
-                    try self.refreshDuplicateGroups(keys: keys, in: db, returningTracks: false)
-                    try self.refreshScannedAlbumMetadata(in: db, cache: cache)
-                }
-            }
-
-            // Update progress after each chunk
-            let chunkProcessed = processResults.new.count + processResults.update.count + processResults.skipped
-            let newTracksCount = processResults.new.count
+            let newTracksCount = try await saveScannedTracks(additions + updates, scanState: scanState)
+            let chunkProcessed = results.count
 
             if let scanState = scanState, let folderName = folderName {
                 await scanState.incrementProcessed(by: chunkProcessed)
@@ -157,6 +123,46 @@ extension DatabaseManager {
     }
 
     // MARK: - Track Processing
+
+    /// Keep successful files in the chunk, but never commit a partial track or its relationships.
+    private func saveScannedTracks(_ tracks: [(FullTrack, TrackMetadata)], scanState: ScanState?) async throws -> Int {
+        guard !tracks.isEmpty else { return 0 }
+        let (added, failures) = try await dbQueue.write { db in
+            var cache = ScanLookupCache()
+            var keys = try self.duplicateKeys(for: tracks.compactMap { $0.0.trackId }, in: db)
+            var added = 0
+            var failures: [(url: URL, error: Error)] = []
+
+            for (track, metadata) in tracks {
+                try db.inSavepoint {
+                    do {
+                        if track.trackId == nil {
+                            try self.processNewTrack(track, metadata: metadata, in: db, cache: cache)
+                            added += 1
+                        } else {
+                            try self.processUpdatedTrack(track, in: db, cache: cache)
+                        }
+                        keys.insert(track.duplicateKey)
+                        return .commit
+                    } catch {
+                        // A rolled-back insert can leave invalid IDs in the lookup cache.
+                        // Only completed tracks have registered albums for the final rebuild.
+                        let affected = cache.affectedAlbumIDs
+                        cache = ScanLookupCache()
+                        cache.affectedAlbumIDs = affected
+                        failures.append((track.url, error))
+                        Logger.error("Failed to save track \(track.title): \(error)")
+                        return .rollback
+                    }
+                }
+            }
+            try self.refreshDuplicateGroups(keys: keys, in: db, returningTracks: false)
+            try self.refreshScannedAlbumMetadata(in: db, cache: cache)
+            return (added, failures)
+        }
+        if !failures.isEmpty { await scanState?.addFailedFiles(failures) }
+        return added
+    }
 
     /// Process a single file
     private func processFile(

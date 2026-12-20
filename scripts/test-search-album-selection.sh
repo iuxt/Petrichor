@@ -10,7 +10,7 @@ sed -n '/^enum Icons {/,/^}/p' Utilities/Constants.swift > "$test_dir/Icons.swif
     echo 'import Foundation'
     sed -n '/^protocol SidebarItem:/,/^}/p; /^struct LibrarySidebarItem:/,/^}/p' Views/Components/Sidebar/SidebarProtocol.swift
     echo 'extension Selection {'
-    sed -n '/    private func handleItemSelection(/,/^    }/p; /    private func applyPendingFilter(/,/^    }/p' Views/Library/LibrarySidebarView.swift | sed 's/private func/func/'
+    sed -n '/    private func handleItemSelection(/,/^    }/p; /    private func applyPendingFilter(/,/^    }/p; /    private func handleFilterTypeChange(/,/^    }/p; /    private func updateFilteredItems(/,/^    }/p' Views/Library/LibrarySidebarView.swift | sed 's/private func/func/'
     echo '}'
     echo 'extension ToolbarSearch {'
     sed -n '/    private func handleGlobalSearchChange(/,/^    }/p; /    private func selectAllLibrarySearchResults(/,/^    }/p' Views/Main/ContentView.swift | sed 's/private func/func/'
@@ -36,6 +36,7 @@ struct Track: Hashable {
 final class Selection {
     struct Library {
         var globalSearchText = ""
+        var searchResults: [Track] = []
         var rows: [LibraryFilterItem] = []
         func getLibraryFilterItems(for type: LibraryFilterType) -> [LibraryFilterItem] {
             rows.filter { $0.filterType == type }
@@ -122,6 +123,9 @@ let song = Track(id: 7, album: "精选", artist: "林忆莲", year: "1997", genr
 precondition(LibraryFilterType.albumArtists.getValue(from: song) == "林忆莲")
 precondition(LibraryFilterType.albumArtists.getValue(from: tracks[1]) == "甲")
 precondition(LibraryFilterType.albumArtists.getValue(from: Track(id: 8, album: "", artist: "Unknown Artist")).isEmpty)
+let explicitUnknown = Track(id: 9, album: "", artist: "Singer", albumArtist: "Unknown Album Artist")
+precondition(LibraryFilterType.resolvedAlbumArtist(albumArtist: explicitUnknown.albumArtist, artist: explicitUnknown.artist) == nil)
+precondition(LibraryFilterType.albumArtists.trackMatches(explicitUnknown, filterValue: "Unknown Album Artist"))
 for type in LibraryFilterType.allCases where type != .albums {
     let value = type.getValue(from: song)
     for name in Set([value.isEmpty ? type.unknownPlaceholder : value, type.unknownPlaceholder]) {
@@ -141,6 +145,29 @@ for type in LibraryFilterType.allCases where type != .albums {
     }
 }
 print("Go to keeps the full sidebar and selects the requested row for every library category")
+
+// The category has already changed when a stale Go to request reaches the handler.
+let fallback = LibraryFilterItem(name: "New", count: 1, filterType: .artists)
+selection.libraryManager.rows = [fallback]
+selection.selectedFilterType = .artists
+selection.searchText = "unrelated"
+selection.pendingFilter = LibraryFilterRequest(filterType: .artists, value: "Missing")
+selection.applyPendingFilter()
+precondition(selection.searchText.isEmpty && selection.filteredItems == [fallback])
+precondition(selection.selectedFilterItem == fallback && selection.selectedSidebarItem?.id == fallback.id)
+precondition(selection.pendingFilter == nil && selection.pendingScrollID == nil)
+selection.selectedFilterType = .genres
+selection.pendingFilter = LibraryFilterRequest(filterType: .genres, value: "Gone")
+selection.applyPendingFilter()
+precondition(selection.filteredItems.isEmpty && selection.selectedFilterItem == nil && selection.selectedSidebarItem == nil)
+selection.libraryManager.globalSearchText = "Pop"
+selection.libraryManager.searchResults = [song]
+selection.pendingFilter = LibraryFilterRequest(filterType: .genres, value: "Gone")
+selection.applyPendingFilter()
+precondition(selection.libraryManager.globalSearchText == "Pop" && selection.filteredItems.map(\.name) == ["Pop"])
+precondition(selection.selectedFilterItem?.isAllItem == true && selection.selectedFilterItem?.filterType == .genres)
+precondition(selection.selectedSidebarItem == LibrarySidebarItem(allItemFor: .genres, count: 1))
+print("Missing Go to targets reset both selections and preserve active search")
 
 let toolbarSearch = ToolbarSearch()
 toolbarSearch.handleGlobalSearchChange("林忆莲")
@@ -203,14 +230,16 @@ db.executescript("""
     UPDATE tracks SET artist = '甲' WHERE id = 1;
     UPDATE tracks SET album_artist = '乙' WHERE id = 3;
     UPDATE tracks SET album_artist = '', artist = 'Unknown Artist' WHERE id = 4;
-    UPDATE tracks SET album_artist = 'Unknown Album Artist' WHERE id = 5;
-    INSERT INTO track_artists VALUES (1,1,'album_artist'),(3,2,'album_artist');
+    UPDATE tracks SET album_artist = 'Unknown Album Artist', artist = 'Singer' WHERE id = 5;
+    INSERT INTO artists VALUES (3,'Unknown Album Artist','Unknown Album Artist');
+    INSERT INTO track_artists VALUES (1,1,'album_artist'),(3,2,'album_artist'),(5,3,'album_artist');
 """)
 for hide_duplicates in (False, True):
     clause = "AND t.is_duplicate = 0" if hide_duplicates else ""
     rows = db.execute(query.replace(r'\(duplicateClause)', clause)).fetchall()
     ids = db.execute(f"SELECT id FROM tracks t WHERE {condition} {clause} ORDER BY id").fetchall()
     assert ids == ([(4,), (5,)] if hide_duplicates else [(2,), (4,), (5,)])
+    assert len(rows) == 3, rows
     assert {name: count for name, _, count in rows} == {"甲": 1, "乙": 1, "Unknown Album Artist": len(ids)}
 print("Missing album artists respect the artist fallback and duplicate visibility")
 PY

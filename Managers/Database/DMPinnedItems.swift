@@ -143,17 +143,9 @@ extension DatabaseManager {
                 return getTracksForArtistEntity(filterValue)
             }
             
-            // Resolve by the stable ID without aggregating every album.
+            // A missing or hidden release must never redirect to a same-title album.
             if filterType == .albums, let albumID = item.albumId {
-                let matches = try? dbQueue.read { db in
-                    try Album.filter(Album.Columns.id == albumID)
-                        .filter(Album.Columns.title == filterValue)
-                        .filter(Album.Columns.totalTracks > 0)
-                        .fetchCount(db) > 0
-                }
-                if matches == true {
-                    return getTracksForAlbumEntity(AlbumEntity(name: filterValue, trackCount: 0, albumId: albumID))
-                }
+                return getTracksForAlbumEntity(AlbumEntity(name: filterValue, trackCount: 0, albumId: albumID))
             }
 
             // Use the same dispatch as the Library sidebar so pinned-item track lists

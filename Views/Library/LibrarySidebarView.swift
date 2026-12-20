@@ -139,7 +139,11 @@ struct LibrarySidebarView: View {
         pendingFilter = nil
         // Match the displayed rows because the sort cache can reuse different UUIDs.
         let rows = sortItemsWithUnknownLast(libraryManager.getLibraryFilterItems(for: request.filterType))
-        guard let row = rows.first(where: request.matches) else { return }
+        guard let row = rows.first(where: request.matches) else {
+            pendingScrollID = nil
+            handleFilterTypeChange(request.filterType)
+            return
+        }
         libraryManager.globalSearchText = ""
         searchText = ""
         filteredItems = rows
@@ -191,7 +195,8 @@ struct LibrarySidebarView: View {
     }
 
     private func handleFilterTypeChange(_ newType: LibraryFilterType) {
-        // Update filtered items first to get the available items
+        // A local query for the previous category must not restrict the new selection.
+        searchText = ""
         updateFilteredItems()
         
         // Reset selection when filter type changes
@@ -212,8 +217,6 @@ struct LibrarySidebarView: View {
             selectedFilterItem = nil
             selectedSidebarItem = nil
         }
-
-        searchText = ""
     }
 
     private func updateFilteredItems() {

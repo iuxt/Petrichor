@@ -228,7 +228,7 @@ extension DatabaseManager {
                     FROM artists a
                     INNER JOIN track_artists ta ON a.id = ta.artist_id
                     INNER JOIN tracks t ON ta.track_id = t.id
-                    WHERE ta.role = 'album_artist' \(duplicateClause)
+                    WHERE ta.role = 'album_artist' AND a.name <> 'Unknown Album Artist' \(duplicateClause)
                     GROUP BY a.id, a.name, a.sort_name
                     HAVING track_count > 0
                     

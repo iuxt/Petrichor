@@ -168,7 +168,9 @@ enum LibraryFilterType: String, CaseIterable {
     // MARK: - Methods
 
     static func resolvedAlbumArtist(albumArtist: String?, artist: String) -> String? {
-        if let albumArtist, !albumArtist.isEmpty { return albumArtist }
+        if let albumArtist, !albumArtist.isEmpty {
+            return albumArtist == albumArtists.unknownPlaceholder ? nil : albumArtist
+        }
         guard !artist.isEmpty, artist != artists.unknownPlaceholder else { return nil }
         return artist
     }

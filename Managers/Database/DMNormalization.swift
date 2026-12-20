@@ -111,11 +111,16 @@ extension DatabaseManager {
 
     func processArtistsForField(_ field: String, trackId: Int64, role: String, in db: Database, cache: ScanLookupCache? = nil) throws {
         let artistNames = ArtistParser.parse(field)
+        var linked = Set<Int64>()
 
         for (index, artistName) in artistNames.enumerated() {
+            if role == TrackArtist.Role.albumArtist && artistName == LibraryFilterType.albumArtists.unknownPlaceholder {
+                continue
+            }
             let artist = try findOrCreateArtist(artistName, in: db, cache: cache)
 
-            guard let artistId = artist.id else { continue }
+            // Distinct tag values can resolve to the same artist after a merge.
+            guard let artistId = artist.id, linked.insert(artistId).inserted else { continue }
 
             // Create track-artist relationship
             let trackArtist = TrackArtist(
@@ -249,7 +254,7 @@ extension DatabaseManager {
             .fetchAll(db)
         
         // Create a set of existing artist IDs for this album
-        let existingArtistIds = Set(existingAlbumArtists.map { $0.artistId })
+        var existingArtistIds = Set(existingAlbumArtists.map { $0.artistId })
         
         for (index, artistName) in artistNames.enumerated() {
             let artist = try findOrCreateArtist(artistName, in: db, cache: cache)
@@ -257,7 +262,7 @@ extension DatabaseManager {
             guard let artistId = artist.id else { continue }
 
             // Skip if this artist is already associated with the album
-            if existingArtistIds.contains(artistId) {
+            if !existingArtistIds.insert(artistId).inserted {
                 continue
             }
             
@@ -342,6 +347,7 @@ extension DatabaseManager {
             .flatMap { $0.split(separator: "/") }
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+            .removingDuplicates()
 
         for genreName in genreNames {
             let genre = try findOrCreateGenre(String(genreName), in: db, cache: cache)
@@ -367,8 +373,8 @@ extension DatabaseManager {
             return existing
         }
 
-        let genre = Genre(name: name)
-        try genre.insert(db)
+        // Genre is a value type. Cache the inserted row including its generated ID.
+        let genre = try Genre(name: name).insertAndFetch(db)
         cache?.genres[name] = genre
         return genre
     }

@@ -41,6 +41,9 @@ struct Track {
     let trackId: Int64
     init(row: Row) throws { trackId = row["id"] }
 }
+enum ArtistParser {
+    static func normalizeArtistName(_ name: String) -> String { name.lowercased() }
+}
 enum HelperUtils {
 ''' + method('Utilities/HelperUtils.swift', 'static func sanitizedDuration(') + '''
 }
@@ -51,6 +54,7 @@ struct DatabaseManager {
     let dbQueue: DatabasePool
 ''' + method(db+'DatabaseManager.swift', 'static func makePool(')
     + method(db+'DMSearchQueries.swift', 'static func searchableTrackColumnSQL(')
+    + method(db+'DMQueries.swift', 'func canonicalArtistName(')
     + method(db+'DMQueries.swift', 'func matchPlaylistPaths(') + '}\n')
 PY
 cat > "$test_dir/Test.swift" <<'SWIFT'
@@ -88,6 +92,15 @@ func expect(_ test: @autoclosure () throws -> Bool) rethrows {
         try DatabaseMigrator.migrate(pool)
         try DatabaseMigrator.migrate(pool)
         precondition(!DatabaseMigrator.hasUnappliedMigrations(pool))
+        try await pool.write { db in
+            try db.execute(sql: """
+                INSERT INTO artists(id,name,normalized_name,created_at,updated_at) VALUES (5,'Singer','singer',0,0);
+                INSERT INTO artist_aliases VALUES ('old name','Old Name',5,0);
+                """)
+        }
+        let alias = await manager.canonicalArtistName(forAlias: "Old NAME")
+        let missing = await manager.canonicalArtistName(forAlias: "No match")
+        precondition(alias == "Singer" && missing == nil)
         try await pool.read { db in
             try expect(Int.fetchOne(db, sql: "SELECT count(*) FROM background_migrations WHERE identifier='v21_repair_hidden_copies' AND completed_at IS NULL") == 1)
             try expect(String.fetchOne(db, sql: "PRAGMA journal_mode") == "wal")
