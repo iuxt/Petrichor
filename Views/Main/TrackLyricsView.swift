@@ -646,7 +646,7 @@ private struct TrackLyricsDisplay: View {
         // motion and focus effects to rows near the visible area.
         let motionRange = Int(viewportSize.height / max(1, fontSize * 2)) + 2
         return ScrollView {
-            VStack(spacing: usesImmersiveStyle ? fontSize * 0.85 : (usesSidePanelStyle ? 6 : fontSize * 0.7)) {
+            VStack(spacing: usesImmersiveStyle ? fontSize * 0.35 : (usesSidePanelStyle ? 6 : fontSize * 0.7)) {
                 ForEach(lyricLines.indices, id: \.self) { index in
                     let distance = abs(index - max(0, scrollIndex))
                     let appliesMotion = usesImmersiveStyle && hasTimedLyrics && !isBrowsing && distance <= motionRange
