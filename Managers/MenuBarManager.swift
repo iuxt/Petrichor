@@ -142,12 +142,13 @@ class MenuBarManager: NSObject {
         let icon = playbackManager.isPlaying ? Icons.playCircleFill : Icons.pauseCircleFill
         if let provider = lyricsProvider, let track = playbackManager.currentTrack,
            let content = MenuBarLyricsView(
-                icon: icon, track: track, provider: provider, state: state ?? provider.state, settings: settings
+                icon: icon, track: track, provider: provider, state: state ?? provider.state,
+                settings: settings, keepWidthWhileLoading: lyricsView != nil
            ) {
             if statusItem.length != settings.width { statusItem.length = settings.width }
             button.image = nil
             button.toolTip = content.text
-            button.setAccessibilityLabel("Petrichor, " + content.text)
+            button.setAccessibilityLabel(content.text.map { "Petrichor, " + $0 } ?? "Petrichor")
             if let lyricsView {
                 lyricsView.rootView = content
             } else {

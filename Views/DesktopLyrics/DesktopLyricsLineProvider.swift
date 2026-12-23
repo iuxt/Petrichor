@@ -54,7 +54,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
     func appear() {
         // The menu bar only needs line boundaries and the normal playback samples.
         if presentation == .desktop { setFineProgressSampling(true) }
-        loadLyricsForCurrentTrack(forceReload: false)
+        loadLyricsForCurrentTrack()
     }
 
     func disappear() {
@@ -64,12 +64,14 @@ final class DesktopLyricsLineProvider: ObservableObject {
     }
 
     func currentTrackChanged() {
-        loadTask?.cancel()
-        boundaryScheduler.cancel()
-        loadedTrackId = nil
-        lyricLines = []
-        hasTimedLyrics = false
-        loadLyricsForCurrentTrack(forceReload: false)
+        loadLyricsForCurrentTrack(reloading: true)
+    }
+
+    private var tracksPlaybackTime: Bool {
+        switch state {
+        case .loading, .lyrics: return true
+        case .idle, .empty, .failed: return hasTimedLyrics
+        }
     }
 
     func playbackTimeChanged(_ time: TimeInterval) {
@@ -78,7 +80,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
             return
         }
         guard hasTimedLyrics else {
-            if case .lyrics = state { updateAnchor(at: time) }
+            if tracksPlaybackTime { updateAnchor(at: time) }
             return
         }
         if boundaryScheduler.crossesBoundary(from: rendererSampleTime, to: time) {
@@ -91,7 +93,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
 
     func playbackStateChanged(isPlaying: Bool) {
         guard hasTimedLyrics else {
-            guard case .lyrics = state else { return }
+            guard tracksPlaybackTime else { return }
             playbackAnchor = playbackAnchor.reanchored(at: .now, isPlaying: isPlaying, upperBound: nil)
             return
         }
@@ -107,41 +109,44 @@ final class DesktopLyricsLineProvider: ObservableObject {
         updateTimedDisplay(at: transitionTime)
     }
 
-    private func loadLyricsForCurrentTrack(forceReload: Bool) {
+    private func loadLyricsForCurrentTrack(reloading: Bool = false) {
+        loadTask?.cancel()
+        boundaryScheduler.cancel()
         guard let playbackManager, let libraryManager else {
             state = .failed
             return
         }
 
         guard let track = playbackManager.currentTrack else {
-            loadTask?.cancel()
             loadedTrackId = nil
             lyricLines = []
             hasTimedLyrics = false
-            boundaryScheduler.cancel()
             state = .idle
             return
         }
 
-        if !forceReload, loadedTrackId == track.id, !lyricLines.isEmpty {
+        if !reloading, loadedTrackId == track.id, !lyricLines.isEmpty {
             publishLoadedLines(for: playbackManager.playbackProgressState.currentTime)
             return
         }
 
+        // A boundary can advance past the last progress sample before a pause.
+        // Keep that precise playhead through same-track reloads, including the async read.
+        if !reloading || loadedTrackId != track.id || !tracksPlaybackTime {
+            updateAnchor(at: playbackManager.playbackProgressState.currentTime)
+        }
         loadedTrackId = track.id
 
-        if !forceReload, let cached = LyricsStore.shared.cachedLyrics(for: track.id) {
+        if let cached = LyricsStore.shared.cachedLyrics(for: track.id) {
             lyricLines = cached.lines
             hasTimedLyrics = cached.hasTimed
-            publishLoadedLines(for: playbackManager.playbackProgressState.currentTime)
+            publishLoadedLines(for: playbackAnchor.time(at: .now, upperBound: nil))
             return
         }
 
-        loadTask?.cancel()
-        state = .loading
         lyricLines = []
         hasTimedLyrics = false
-        boundaryScheduler.cancel()
+        state = .loading
 
         loadTask = Task { [weak self, weak libraryManager, weak playbackManager] in
             guard let self, let libraryManager, let playbackManager else { return }
@@ -156,7 +161,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
 
                 self.lyricLines = result.lines
                 self.hasTimedLyrics = result.hasTimed
-                self.publishLoadedLines(for: playbackManager.playbackProgressState.currentTime)
+                self.publishLoadedLines(for: self.playbackAnchor.time(at: .now, upperBound: nil))
             } catch {
                 guard !Task.isCancelled else { return }
                 guard playbackManager.currentTrack?.id == track.id else { return }

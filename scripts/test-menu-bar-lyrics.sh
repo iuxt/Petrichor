@@ -55,10 +55,14 @@ class LibraryManager {
     }
     static let shared = LyricsStore()
     var cached: [UUID: Lyrics] = [:]
+    private(set) var pending: CheckedContinuation<Lyrics, Error>?
     func cachedLyrics(for id: UUID) -> Lyrics? { cached[id] }
     func lyrics(for track: Track, using dbQueue: Int) async throws -> Lyrics {
-        try await Task.sleep(for: .milliseconds(30))
-        return Lyrics(lines: [LyricLine(text: "stale", startTime: 0)], hasTimed: true)
+        try await withCheckedThrowingContinuation { pending = $0 }
+    }
+    func finish(_ lines: [LyricLine]) {
+        pending!.resume(returning: Lyrics(lines: lines, hasTimed: !lines.isEmpty))
+        pending = nil
     }
 }
 
@@ -116,6 +120,58 @@ class LibraryManager {
         precondition(host().rootView.text == last.text, "Boundary must fire without another sample")
         playback.isPlaying = false
         precondition(!host().rootView.provider.playbackAnchor.isPlaying)
+        let pausedTime = host().rootView.provider.rendererSampleTime
+        precondition(pausedTime >= 4 && progress.currentTime == 3.95)
+        let translated = LyricLine(text: "译文", startTime: 4, endTime: 8)
+        store.cached[track.id] = .init(lines: [first, blank, translated], hasTimed: true)
+        NotificationCenter.default.post(name: .lyricsScriptPreferenceDidChange, object: nil)
+        pump()
+        precondition(host().rootView.text == translated.text, "Cached reload must preserve the paused line")
+        precondition(host().rootView.provider.rendererSampleTime == pausedTime)
+
+        configure(fallback: false)
+        let expandedWidth = button.bounds.width
+        func beginReload() {
+            store.cached[track.id] = nil
+            NotificationCenter.default.post(name: .downloadedLyricsDidChange, object: track.url)
+            pump()
+            precondition(store.pending != nil)
+            precondition(item.length == 200 && button.bounds.width == expandedWidth,
+                         "Loading must keep the expanded status item width")
+            precondition(host().rootView.text == nil && button.toolTip == nil,
+                         "Loading must clear the outgoing lyrics and tooltip")
+        }
+        beginReload()
+        store.finish([first, blank, last])
+        pump()
+        precondition(button.bounds.width == expandedWidth && host().rootView.text == last.text)
+        precondition(host().rootView.provider.rendererSampleTime == pausedTime)
+
+        beginReload()
+        progress.currentTime = 1.5
+        store.finish([first, blank, last])
+        pump()
+        precondition(host().rootView.text == first.text, "A seek during reload must override the old anchor")
+        precondition(host().rootView.provider.rendererSampleTime == 1.5)
+
+        beginReload()
+        progress.currentTime = 3.95
+        playback.isPlaying = true
+        pump(0.15)
+        playback.isPlaying = false
+        store.finish([first, blank, last])
+        pump()
+        precondition(host().rootView.text == last.text, "Playback must advance and pause during reload")
+
+        beginReload()
+        progress.currentTime = 3.95
+        playback.isPlaying = true
+        pump(0.15)
+        store.finish([first, blank, last])
+        pump()
+        precondition(host().rootView.provider.rendererSampleTime > 4,
+                     "A running reload must use the elapsed time at completion")
+        playback.isPlaying = false
         configure(width: 500, scroll: false)
         precondition(item.length == 360 && host().rootView.scrollingLine == nil)
         progress.currentTime = 0
@@ -132,12 +188,34 @@ class LibraryManager {
         configure(fallback: false)
         precondition(item.length == NSStatusItem.variableLength && button.image != nil)
         playback.currentTrack = Track(title: "slow load")
-        pump(0.005)
+        pump()
+        precondition(store.pending != nil && item.length == NSStatusItem.variableLength)
         playback.currentTrack = track
         store.cached[track.id] = .init(lines: [first], hasTimed: true)
         progress.currentTime = 1.5
-        pump(0.1)
+        pump()
+        store.finish([LyricLine(text: "stale", startTime: 0)])
+        pump()
         precondition(host().rootView.text == first.text)
+
+        playback.currentTrack = Track(title: "next song")
+        progress.currentTime = 0
+        playback.isPlaying = false // Notification precedes the queued track subscription.
+        precondition(item.length == 200 && host().rootView.text == nil && button.toolTip == nil)
+        pump()
+        precondition(store.pending != nil && button.bounds.width == expandedWidth)
+        let opening = LyricLine(text: "开头", startTime: 0, endTime: 1)
+        store.finish([opening, first])
+        pump()
+        precondition(host().rootView.text == opening.text, "A different song must reset the anchor")
+        playback.currentTrack = track
+        progress.currentTime = 1.5
+        pump()
+        beginReload()
+        store.finish([])
+        pump()
+        precondition(item.length == NSStatusItem.variableLength && button.toolTip == nil,
+                     "Only a completed empty load should collapse the status item")
         playback.currentTrack = nil
         pump()
         precondition(item.length == NSStatusItem.variableLength && button.toolTip == nil)

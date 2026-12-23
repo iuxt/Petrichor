@@ -8,13 +8,14 @@ final class MenuBarLyricsHostingView: NSHostingView<MenuBarLyricsView> {
 
 struct MenuBarLyricsView: View {
     let icon: String
-    let text: String
+    let text: String?
     let scrollingLine: LyricLine?
     let provider: DesktopLyricsLineProvider
 
     init?(
         icon: String, track: Track, provider: DesktopLyricsLineProvider,
-        state: DesktopLyricsLineProvider.DisplayState, settings: MenuBarLyricsSettings
+        state: DesktopLyricsLineProvider.DisplayState, settings: MenuBarLyricsSettings,
+        keepWidthWhileLoading: Bool
     ) {
         self.icon = icon
         self.provider = provider
@@ -22,13 +23,20 @@ struct MenuBarLyricsView: View {
         if provider.loadedTrackId == track.id, case .lyrics(let lines) = state {
             rawText = lines.current.text
             scrollingLine = settings.scroll ? lines.current : nil
-        } else {
-            guard settings.showTrack else { return nil }
+        } else if settings.showTrack {
             rawText = [track.title, track.displayArtist].filter { !$0.isEmpty }.joined(separator: " – ")
             scrollingLine = nil
+        } else {
+            // Playback notifications can precede the queued track change. Keep the
+            // icon in place without showing the outgoing lyrics during either phase.
+            guard keepWidthWhileLoading, provider.loadedTrackId != track.id || state == .loading else { return nil }
+            text = nil
+            scrollingLine = nil
+            return
         }
-        text = rawText.split(whereSeparator: \.isNewline).joined(separator: " ")
-        guard !text.isEmpty else { return nil }
+        let singleLine = rawText.split(whereSeparator: \.isNewline).joined(separator: " ")
+        guard !singleLine.isEmpty else { return nil }
+        text = singleLine
     }
 
     var body: some View {
@@ -38,9 +46,9 @@ struct MenuBarLyricsView: View {
                 .frame(width: 16, height: 16)
             GeometryReader { geometry in
                 Group {
-                    if let scrollingLine {
+                    if let scrollingLine, let text {
                         ScrollingText(provider: provider, line: scrollingLine, text: text, width: geometry.size.width)
-                    } else {
+                    } else if let text {
                         Text(verbatim: text)
                             .truncationMode(.tail)
                     }
