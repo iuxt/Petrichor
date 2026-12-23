@@ -509,6 +509,7 @@ SWIFT
 xcrun swiftc \
     "$ROOT_DIR/Models/Core/Lyrics.swift" \
     "$ROOT_DIR/Core/DesktopLyricsLineSelection.swift" \
+    "$ROOT_DIR/Core/Lyrics/TrackLyricsLineSelection.swift" \
     "$ROOT_DIR/Core/KaraokeTiming.swift" \
     "$ROOT_DIR/Views/DesktopLyrics/DesktopLyricsLineProvider.swift" \
     "$TMP_DIR/DesktopLyricsProviderIntegration.swift" \

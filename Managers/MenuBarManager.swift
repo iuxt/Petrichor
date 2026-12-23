@@ -6,47 +6,58 @@
 
 
 import AppKit
-import SwiftUI
+import Combine
+
+struct MenuBarLyricsSettings: Equatable {
+    static let widthRange = 120.0...360.0
+
+    let keepRunning: Bool
+    let enabled: Bool
+    let width: Double
+    let scroll: Bool
+    let showTrack: Bool
+
+    init(defaults: UserDefaults = .standard) {
+        keepRunning = defaults.bool(forKey: "closeToMenubar")
+        enabled = defaults.bool(forKey: "menuBarLyricsEnabled")
+        let value = defaults.double(forKey: "menuBarLyricsWidth")
+        width = min(Self.widthRange.upperBound, max(Self.widthRange.lowerBound, value))
+        scroll = defaults.bool(forKey: "menuBarLyricsScroll")
+        showTrack = defaults.bool(forKey: "menuBarLyricsShowTrack")
+    }
+}
 
 @MainActor
 class MenuBarManager: NSObject {
     private var statusItem: NSStatusItem?
     private let playbackManager: PlaybackManager
     private let playlistManager: PlaylistManager
+    private let libraryManager: LibraryManager
+    private var settings: MenuBarLyricsSettings?
+    private var lyricsProvider: DesktopLyricsLineProvider?
+    private var lyricsView: MenuBarLyricsHostingView?
+    private var lyricsSubscriptions = Set<AnyCancellable>()
 
-    init(playbackManager: PlaybackManager, playlistManager: PlaylistManager) {
+    init(playbackManager: PlaybackManager, playlistManager: PlaylistManager, libraryManager: LibraryManager) {
         self.playbackManager = playbackManager
         self.playlistManager = playlistManager
+        self.libraryManager = libraryManager
         super.init()
 
-        // Observe the UserDefaults change
         NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleCloseToMenubarChange),
-            name: UserDefaults.didChangeNotification,
-            object: nil
+            self, selector: #selector(handlePreferencesChange),
+            name: UserDefaults.didChangeNotification, object: nil
         )
-
-        // Observe playback state changes
         NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(updateMenuBarIcon),
-            name: NSNotification.Name("PlaybackStateChanged"),
-            object: nil
+            self, selector: #selector(playbackStateChanged),
+            name: NSNotification.Name("PlaybackStateChanged"), object: nil
         )
-
         NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(handleAppLanguageDidChange),
-            name: .appLanguageDidChange,
-            object: nil
+            self, selector: #selector(handleAppLanguageDidChange),
+            name: .appLanguageDidChange, object: nil
         )
-
-        // Defer menubar setup until app is fully launched
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-            if UserDefaults.standard.bool(forKey: "closeToMenubar") {
-                self?.setupMenuBar()
-            }
+            self?.applyPreferences()
         }
     }
 
@@ -54,59 +65,110 @@ class MenuBarManager: NSObject {
         NotificationCenter.default.removeObserver(self)
     }
 
-    @objc
-    private func handleCloseToMenubarChange() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self else { return }
-            if UserDefaults.standard.bool(forKey: "closeToMenubar") {
-                self.setupMenuBar()
-            } else {
-                self.removeMenuBar()
-            }
+    @objc private func handlePreferencesChange() {
+        DispatchQueue.main.async { [weak self] in self?.applyPreferences() }
+    }
+
+    private func applyPreferences() {
+        let next = MenuBarLyricsSettings()
+        guard next != settings else { return }
+        settings = next
+        if !next.enabled {
+            lyricsSubscriptions.removeAll()
+            lyricsProvider?.disappear()
+            lyricsProvider = nil
+        }
+        guard next.keepRunning || next.enabled else {
+            lyricsView?.removeFromSuperview()
+            lyricsView = nil
+            if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+            statusItem = nil
+            return
+        }
+        if statusItem == nil {
+            statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+            updateMenu()
+        }
+        if next.enabled, lyricsProvider == nil {
+            startLyrics()
+        } else {
+            renderStatusItem()
         }
     }
 
-    private func setupMenuBar() {
-        guard statusItem == nil else { return }
-        
-        guard !NSApp.windows.isEmpty else {
-            // Retry after a delay if app isn't ready
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.setupMenuBar()
+    private func startLyrics() {
+        let provider = DesktopLyricsLineProvider(
+            playbackManager: playbackManager, libraryManager: libraryManager, presentation: .menuBar
+        )
+        lyricsProvider = provider
+        // @Published sends before assignment. Read the settled track and time together.
+        playbackManager.$currentTrack
+            .removeDuplicates { $0?.id == $1?.id && $0?.title == $1?.title && $0?.artist == $1?.artist }
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak provider] _ in provider?.currentTrackChanged() }
+            .store(in: &lyricsSubscriptions)
+        playbackManager.playbackProgressState.$currentTime
+            .dropFirst()
+            .sink { [weak provider] in provider?.playbackTimeChanged($0) }
+            .store(in: &lyricsSubscriptions)
+
+        let notifications = NotificationCenter.default
+        notifications.publisher(for: .downloadedLyricsDidChange)
+            .merge(with: notifications.publisher(for: .lyricsScriptPreferenceDidChange))
+            .receive(on: DispatchQueue.main)
+            .filter { [weak playbackManager] note in
+                if note.name == .lyricsScriptPreferenceDidChange { return true }
+                guard let url = note.object as? URL else { return false }
+                return url.standardizedFileURL == playbackManager?.currentTrack?.url.standardizedFileURL
+            }
+            .sink { [weak provider] _ in provider?.currentTrackChanged() }
+            .store(in: &lyricsSubscriptions)
+
+        provider.appear()
+        provider.$state
+            .sink { [weak self] state in self?.renderStatusItem(state: state) }
+            .store(in: &lyricsSubscriptions)
+    }
+
+    @objc private func playbackStateChanged() {
+        lyricsProvider?.playbackStateChanged(isPlaying: playbackManager.isPlaying)
+        renderStatusItem()
+        updateMenu()
+    }
+
+    private func renderStatusItem(state: DesktopLyricsLineProvider.DisplayState? = nil) {
+        guard let statusItem, let button = statusItem.button, let settings else { return }
+        let icon = playbackManager.isPlaying ? Icons.playCircleFill : Icons.pauseCircleFill
+        if let provider = lyricsProvider, let track = playbackManager.currentTrack,
+           let content = MenuBarLyricsView(
+                icon: icon, track: track, provider: provider, state: state ?? provider.state, settings: settings
+           ) {
+            if statusItem.length != settings.width { statusItem.length = settings.width }
+            button.image = nil
+            button.toolTip = content.text
+            button.setAccessibilityLabel("Petrichor, " + content.text)
+            if let lyricsView {
+                lyricsView.rootView = content
+            } else {
+                let view = MenuBarLyricsHostingView(rootView: content)
+                view.sizingOptions = []
+                view.frame = button.bounds
+                view.autoresizingMask = [.width, .height]
+                button.addSubview(view)
+                lyricsView = view
             }
             return
         }
-
-        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-
-        updateMenuBarIcon()
-        updateMenu()
-
-        Logger.info("Menubar setup complete")
-    }
-
-    @objc
-    private func updateMenuBarIcon() {
-        guard let button = statusItem?.button else { return }
-
-        // Use play/pause circle icons based on playback state
-        let iconName = playbackManager.isPlaying ? Icons.playCircleFill : Icons.pauseCircleFill
-
-        if let image = NSImage(systemSymbolName: iconName, accessibilityDescription: "Petrichor") {
-            image.size = NSSize(width: 18, height: 18)
-            image.isTemplate = true
-            button.image = image
-        }
-
-        // Also update the menu when playback state changes
-        updateMenu()
-    }
-
-    private func removeMenuBar() {
-        if let statusItem = statusItem {
-            NSStatusBar.system.removeStatusItem(statusItem)
-            self.statusItem = nil
-        }
+        lyricsView?.removeFromSuperview()
+        lyricsView = nil
+        button.toolTip = nil
+        button.setAccessibilityLabel("Petrichor")
+        statusItem.length = NSStatusItem.variableLength
+        let image = NSImage(systemSymbolName: icon, accessibilityDescription: "Petrichor")
+        image?.size = NSSize(width: 18, height: 18)
+        image?.isTemplate = true
+        button.image = image
     }
 
     @objc
@@ -225,6 +287,7 @@ class MenuBarManager: NSObject {
     }
 
     func refreshMenu() {
+        renderStatusItem()
         updateMenu()
     }
 

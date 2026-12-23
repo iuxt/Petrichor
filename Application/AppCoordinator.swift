@@ -51,7 +51,9 @@ class AppCoordinator: ObservableObject {
         playbackManager.connectRemoteCommandCenter()
         
         // Setup menubar
-        menuBarManager = MenuBarManager(playbackManager: playbackManager, playlistManager: playlistManager)
+        menuBarManager = MenuBarManager(
+            playbackManager: playbackManager, playlistManager: playlistManager, libraryManager: libraryManager
+        )
         
         hadFoldersAtStartup = !libraryManager.folders.isEmpty
         

@@ -3,6 +3,11 @@ import Foundation
 
 @MainActor
 final class DesktopLyricsLineProvider: ObservableObject {
+    enum Presentation {
+        case desktop
+        case menuBar
+    }
+
     enum DisplayState: Equatable {
         case idle
         case loading
@@ -17,16 +22,18 @@ final class DesktopLyricsLineProvider: ObservableObject {
     )
     var rendererSampleTime: TimeInterval { playbackAnchor.sampleTime }
 
+    private let presentation: Presentation
     private weak var playbackManager: PlaybackManager?
     private weak var libraryManager: LibraryManager?
     private var loadTask: Task<Void, Never>?
-    private var loadedTrackId: UUID?
+    private(set) var loadedTrackId: UUID?
     private var lyricLines: [LyricLine] = []
     private(set) var hasTimedLyrics = false
     private var isSampling = false
     private let boundaryScheduler = KaraokeLineBoundaryScheduler()
 
-    init(playbackManager: PlaybackManager, libraryManager: LibraryManager) {
+    init(playbackManager: PlaybackManager, libraryManager: LibraryManager, presentation: Presentation = .desktop) {
+        self.presentation = presentation
         self.playbackManager = playbackManager
         self.libraryManager = libraryManager
     }
@@ -45,7 +52,8 @@ final class DesktopLyricsLineProvider: ObservableObject {
     }
 
     func appear() {
-        setFineProgressSampling(true)
+        // The menu bar only needs line boundaries and the normal playback samples.
+        if presentation == .desktop { setFineProgressSampling(true) }
         loadLyricsForCurrentTrack(forceReload: false)
     }
 
@@ -56,6 +64,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
     }
 
     func currentTrackChanged() {
+        loadTask?.cancel()
         boundaryScheduler.cancel()
         loadedTrackId = nil
         lyricLines = []
@@ -163,7 +172,7 @@ final class DesktopLyricsLineProvider: ObservableObject {
         boundaryScheduler.setLines(hasTimedLyrics ? lyricLines : [])
         if hasTimedLyrics {
             updateTimedDisplay(at: time)
-        } else if let lines = DesktopLyricsLineSelection.plainDisplayLines(lines: lyricLines) {
+        } else if presentation == .desktop, let lines = DesktopLyricsLineSelection.plainDisplayLines(lines: lyricLines) {
             updateAnchor(at: time)
             state = .lyrics(lines)
         } else {
@@ -184,7 +193,13 @@ final class DesktopLyricsLineProvider: ObservableObject {
             return
         }
         updateAnchor(at: time)
-        if let lines = DesktopLyricsLineSelection.syncedDisplayLines(
+        if presentation == .menuBar {
+            // Never preview a future line during the intro or a blank interval.
+            let index = TrackLyricsLineSelection.currentIndex(in: lyricLines, at: time, holdPreviousLine: true)
+            state = lyricLines.indices.contains(index)
+                ? .lyrics(DesktopLyricsDisplayLines(current: lyricLines[index], next: nil))
+                : .empty
+        } else if let lines = DesktopLyricsLineSelection.syncedDisplayLines(
             lines: lyricLines,
             at: time,
             gapBehavior: .holdPreviousLine

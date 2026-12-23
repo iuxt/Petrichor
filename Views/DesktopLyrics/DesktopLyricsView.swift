@@ -137,12 +137,13 @@ struct DesktopLyricsView: View {
 
     private func lyricsRow(_ line: LyricLine, isCurrent: Bool) -> some View {
         let active = isCurrent || (line.duetSide != nil && line.isActive(at: provider.rendererSampleTime))
-        return DesktopLyricsScrollingRow(
+        return ScrollingLyricLine(
             line: line,
             width: DesktopLyricsWindowManager.defaultSize.width - 2 * horizontalPadding,
             anchor: provider.playbackAnchor,
             isTimed: provider.hasTimedLyrics,
-            isPreview: !active && provider.hasTimedLyrics
+            isPreview: !active && provider.hasTimedLyrics,
+            alignment: line.frameAlignment
         ) {
             if line.timingSegments?.isEmpty == false {
                 KaraokeLyricText(
@@ -210,44 +211,6 @@ struct DesktopLyricsView: View {
                 dragStartMouse = nil
                 DesktopLyricsWindowManager.shared.saveFrame()
             }
-    }
-}
-
-private struct DesktopLyricsScrollingRow<Content: View>: View {
-    let line: LyricLine
-    let width: CGFloat
-    let anchor: KaraokePlaybackTimeAnchor
-    let isTimed: Bool
-    let isPreview: Bool
-    @ViewBuilder let content: Content
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var textWidth: CGFloat = 0
-
-    var body: some View {
-        let overflows = textWidth > width
-        let finished = isTimed && line.endTime.map { anchor.sampleTime >= $0 } == true
-        let paused = !anchor.isPlaying || !overflows || isPreview || finished
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: paused)) { _ in
-            content
-                .fixedSize(horizontal: true, vertical: false)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { textWidth = $0 }
-                .offset(x: -scrollDistance)
-                .frame(width: width, alignment: overflows ? .leading : line.frameAlignment)
-        }
-    }
-
-    private var scrollDistance: CGFloat {
-        guard !isPreview, textWidth > width else { return 0 }
-        let distance = DesktopLyricsScroll.distance(
-            for: line, at: anchor.time(at: .now, upperBound: nil), isTimed: isTimed,
-            textWidth: textWidth, visibleWidth: width
-        )
-        guard reduceMotion else { return distance }
-        // Show overlapping pages without continuous motion.
-        let overflow = textWidth - width
-        let step = overflow / ceil(overflow / (width * 0.75))
-        return (distance / step).rounded() * step
     }
 }
 

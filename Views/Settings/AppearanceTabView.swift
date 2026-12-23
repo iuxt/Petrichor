@@ -29,6 +29,18 @@ struct AppearanceTabView: View {
     @AppStorage("miniPlayerAlwaysOnTop")
     private var miniPlayerAlwaysOnTop = false
 
+    @AppStorage("menuBarLyricsEnabled")
+    private var menuBarLyricsEnabled = false
+
+    @AppStorage("menuBarLyricsWidth")
+    private var menuBarLyricsWidth = 200.0
+
+    @AppStorage("menuBarLyricsScroll")
+    private var menuBarLyricsScroll = true
+
+    @AppStorage("menuBarLyricsShowTrack")
+    private var menuBarLyricsShowTrack = true
+
     @AppStorage("desktopLyricsEnabled")
     private var desktopLyricsEnabled = false
 
@@ -124,6 +136,26 @@ struct AppearanceTabView: View {
 
                 Toggle("Keep Mini Player on top of all other windows", isOn: $miniPlayerAlwaysOnTop)
                     .help("Floats the Mini Player window above windows from other apps")
+            }
+
+            Section("Menu Bar Lyrics") {
+                Toggle("Show lyrics in the menu bar", isOn: $menuBarLyricsEnabled)
+
+                HStack {
+                    Slider(value: $menuBarLyricsWidth, in: MenuBarLyricsSettings.widthRange, step: 10) {
+                        Text("Menu bar item width")
+                    }
+                    Text("\(Int(menuBarLyricsWidth)) pt")
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 56, alignment: .trailing)
+                }
+                .disabled(!menuBarLyricsEnabled)
+
+                Toggle("Scroll long lyrics", isOn: $menuBarLyricsScroll)
+                    .disabled(!menuBarLyricsEnabled)
+                Toggle("Show song title and artist when no synced lyrics are available", isOn: $menuBarLyricsShowTrack)
+                    .disabled(!menuBarLyricsEnabled)
             }
 
             Section("Desktop Lyrics") {
