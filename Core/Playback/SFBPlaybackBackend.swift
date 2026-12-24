@@ -61,6 +61,7 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
     private let sfbPlayer: SFBPlayer
     private(set) var currentEntryId: AudioEntryId?
     private var currentURL: URL?
+    private var activeDecoder: (any PCMDecoding)?
     private var playGeneration: UInt64 = 0
     private var delegateBridge: SFBAudioPlayerDelegateBridge?
     private static let maxPreBufferSize: UInt64 = 100 * 1024 * 1024
@@ -111,16 +112,16 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
     ///   - url: The URL of the audio file
     ///   - startPaused: If true, loads the file but doesn't start playback
     func play(url: URL, entryId: AudioEntryId, startPaused: Bool = false) {
+        activeDecoder = nil
         playGeneration &+= 1
         let generation = playGeneration
         currentURL = url
         currentEntryId = entryId
 
+        state = .ready
         let shouldPreBuffer = Self.shouldPreBuffer(url: url)
 
         if shouldPreBuffer {
-            state = .ready
-
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 guard let self = self else { return }
 
@@ -136,7 +137,7 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
                         }
 
                         do {
-                            try self.sfbPlayer.play(decoder)
+                            try self.startDecoder(decoder)
                         } catch {
                             self.handlePlaybackError(error, entryId: entryId)
                             return
@@ -161,7 +162,7 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
                         Logger.warning("Pre-buffering failed, falling back to direct playback: \(error.localizedDescription)")
 
                         do {
-                            try self.sfbPlayer.play(url)
+                            try self.startDecoder(AudioDecoder(url: url))
                             if startPaused {
                                 self.sfbPlayer.pause()
                                 self.state = .paused
@@ -177,7 +178,7 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
             }
         } else {
             do {
-                try sfbPlayer.play(url)
+                try startDecoder(AudioDecoder(url: url))
 
                 if startPaused {
                     sfbPlayer.pause()
@@ -196,6 +197,7 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
     /// Decode only the requested CUE region. The decoder exposes a track-relative
     /// timeline and produces EOF at the exact frame boundary, including on seeks.
     func play(segment: CueTrackSegment, entryId: AudioEntryId, startPaused: Bool) {
+        activeDecoder = nil
         playGeneration &+= 1
         let generation = playGeneration
         currentURL = segment.sourceURL
@@ -210,7 +212,7 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
                     guard let self, self.playGeneration == generation,
                           self.currentEntryId == entryId else { return }
                     do {
-                        try self.sfbPlayer.play(region)
+                        try self.startDecoder(region)
                         if startPaused {
                             self.sfbPlayer.pause()
                             self.state = .paused
@@ -257,6 +259,7 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
     func stop() {
         guard state != .stopped || currentEntryId != nil else { return }
 
+        activeDecoder = nil
         playGeneration &+= 1
         let wasPlaying = state == .playing
         let currentProgress = currentPlaybackProgress
@@ -477,45 +480,27 @@ final class SFBPlaybackBackend: NSObject, PlaybackBackend {
         }
     }
 
-    func handleEndOfAudio() {
-        // This is delivered on SFBAudioEngine's internal queue (non-main, non-render).
-        // Capture only the generation counter off-thread; re-read progress/duration and
-        // re-validate the entry id on the main thread before reporting EOF, so a
-        // concurrent play()/stop() can't produce a torn read that credits the wrong
-        // track or reports a stale entryId (the pre-buffer path uses the same guard).
-        let generationAtCallback = playGeneration
+    private func startDecoder(_ decoder: any PCMDecoding) throws {
+        try sfbPlayer.play(decoder)
+        activeDecoder = decoder
+    }
 
+    // A rendering completion identifies the exact decoder, even if its callback
+    // reaches main after a replacement play. Let SFB stop its engine at EOF.
+    func handleEndOfAudio(_ decoder: any PCMDecoding) {
         DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-
-            // If a new play() started after this callback fired, the generation won't
-            // match and the engine is no longer in the state this EOF describes.
-            guard self.playGeneration == generationAtCallback else {
-                Logger.info("Ignoring stale SFB end-of-audio callback (generation changed)")
-                return
-            }
-
-            guard let entryId = self.currentEntryId else { return }
-
-            if self.sfbPlayer.playbackState != .stopped {
-                Logger.info("Ignoring stale SFB end-of-audio callback while replacement playback is active")
-                return
-            }
-
-            // Safe to read now: we're on main and the generation still matches.
+            guard let self, self.activeDecoder === decoder,
+                  let entryId = self.currentEntryId else { return }
             let finalProgress = self.currentPlaybackProgress
             let finalDuration = self.duration
-
-            self.state = .stopped
-            self.backendDelegate?.backendDidFinishPlaying(
-                entryId: entryId,
-                stopReason: .eof,
-                progress: finalProgress,
-                duration: finalDuration
-            )
-
+            self.activeDecoder = nil
             self.currentURL = nil
             self.currentEntryId = nil
+            self.state = .stopped
+            self.backendDelegate?.backendDidFinishPlaying(
+                entryId: entryId, stopReason: .eof,
+                progress: finalProgress, duration: finalDuration
+            )
         }
     }
 
@@ -716,8 +701,8 @@ private class SFBAudioPlayerDelegateBridge: NSObject, SFBAudioEngine.AudioPlayer
         owner?.handlePlaybackStateChanged(playbackState)
     }
 
-    func audioPlayerEndOfAudio(_ audioPlayer: SFBAudioEngine.AudioPlayer) {
-        owner?.handleEndOfAudio()
+    func audioPlayer(_ audioPlayer: SFBAudioEngine.AudioPlayer, renderingComplete decoder: any PCMDecoding) {
+        owner?.handleEndOfAudio(decoder)
     }
 
     func audioPlayer(

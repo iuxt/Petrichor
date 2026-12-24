@@ -19,6 +19,13 @@ fi
 TAGLIB_SOURCE="${CXXTAGLIB_SOURCE_DIR:-}"
 TAGLIB_OBJECT="${CXXTAGLIB_OBJECT:-}"
 
+for derived in "${PETRICHOR_DERIVED_DATA:-}" "$HOME"/Library/Developer/Xcode/DerivedData/Petrichor-*; do
+    [[ -n "$derived" && -d "$derived/SourcePackages/checkouts/CXXTagLib" && -f "$derived/Build/Products/Debug/taglib.o" ]] || continue
+    TAGLIB_SOURCE="${TAGLIB_SOURCE:-$derived/SourcePackages/checkouts/CXXTagLib}"
+    TAGLIB_OBJECT="${TAGLIB_OBJECT:-$derived/Build/Products/Debug/taglib.o}"
+    break
+done
+
 if [[ -z "$TAGLIB_SOURCE" ]]; then
     for candidate in \
         /tmp/PetrichorID3DerivedData/SourcePackages/checkouts/CXXTagLib \
@@ -97,6 +104,8 @@ cat >"$HARNESS" <<'HARNESS_EOF'
 #include <taglib/synchronizedlyricsframe.h>
 #include <taglib/wavfile.h>
 
+#include <taglib/flacfile.h>
+#include <taglib/xiphcomment.h>
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -425,9 +434,30 @@ int main(int argc, char **argv)
     exercise<TrueAudioAdapter>(argv[4], PTID3ContainerKindTrueAudio);
     exercise<MPEGAdapter>(argv[5], PTID3ContainerKindMPEG);
     require(
-        PTID3ProbeContainerAtPath(argv[6]) == PTID3ContainerKindNativeMetadata,
+        PTID3ProbeContainerAtPath(argv[6]) == PTID3ContainerKindFLAC,
         "A FLAC renamed to .mp3 was not identified as native non-ID3 content"
     );
+    {
+        TagLib::FLAC::File file(argv[6]);
+        auto *tag = file.xiphComment(true);
+        tag->addField("ARTIST", "Alice");
+        tag->addField("ARTIST", "Bob", false);
+        tag->addField("GENRE", "Classical");
+        tag->addField("GENRE", "Film", false);
+        tag->addField("TRACKNUMBER", "02/10");
+        require(file.save(), "FLAC seed failed");
+    }
+    PTID3MetadataOperation edit{PTID3MetadataFieldTitle, PTID3PatchActionSet, "New", nullptr, 0};
+    char error[512] = {};
+    require(PTID3WriteMetadataAtPath(argv[6], &edit, 1, error, sizeof(error)), error);
+    {
+        TagLib::FLAC::File file(argv[6]);
+        const auto fields = file.xiphComment()->fieldListMap();
+        require(fields["TITLE"].front() == "New" && fields["ARTIST"].size() == 2 &&
+                fields["ARTIST"].back() == "Bob" && fields["GENRE"].size() == 2 &&
+                fields["GENRE"].back() == "Film" && fields["TRACKNUMBER"].front() == "02/10",
+                "FLAC selective write changed unrelated fields");
+    }
     for(int index = 7; index < argc; ++index) {
         require(
             PTID3ProbeContainerAtPath(argv[index]) == PTID3ContainerKindNone,

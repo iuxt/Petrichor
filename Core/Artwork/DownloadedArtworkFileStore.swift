@@ -3,7 +3,7 @@ import Foundation
 
 protocol DownloadedArtworkWriting: Sendable {
     func save(_ image: Data, for audioURL: URL, album: String, matchedAlbum: String) async throws -> URL
-    func saveManual(_ image: Data, for audioURL: URL, overwrite: Bool) async throws -> URL
+    func saveManual(_ image: Data, for audioURL: URL, album: String, overwrite: Bool) async throws -> URL
     func saveCue(_ image: Data, sheetURL: URL, audioURL: URL, album: String, overwrite: Bool, automatic: Bool) async throws -> URL
 }
 
@@ -62,10 +62,26 @@ actor DownloadedArtworkFileStore: DownloadedArtworkWriting {
         return destination
     }
 
-    /// A manual selection is specific to one song. Same-stem artwork takes
-    /// priority over folder and album covers without changing those shared files.
-    func saveManual(_ image: Data, for audioURL: URL, overwrite: Bool) throws -> URL {
-        try publish(image, anchorURL: audioURL, destination: audioURL.deletingPathExtension().appendingPathExtension("jpg"), overwrite: overwrite)
+    /// A stem can also be an album or folder cover, or identify several formats.
+    /// In those cases use the full filename, e.g. Horizon.flac.jpg.
+    func saveManual(_ image: Data, for audioURL: URL, album: String = "", overwrite: Bool) throws -> URL {
+        let directory = audioURL.deletingLastPathComponent()
+        let scope = directory.startAccessingSecurityScopedResource()
+        defer { if scope { directory.stopAccessingSecurityScopedResource() } }
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let stem = audioURL.deletingPathExtension()
+        let shared = stem.appendingPathExtension("jpg")
+        let specific = audioURL.appendingPathExtension("jpg")
+        let ambiguous = ExternalArtworkResolver.albumNamedArtworkURL(
+            forAudioURL: audioURL, albumTitle: album, candidates: [shared]) != nil
+            || ExternalArtworkResolver.genericArtworkURL(forAudioURL: audioURL, candidates: [shared]) != nil
+            || files.contains { file in
+                file.lastPathComponent != audioURL.lastPathComponent && !AlbumArtFormat.isSupported(file.pathExtension)
+                    && !["lrc", "srt", "ksc", "ttml"].contains(file.pathExtension.lowercased())
+                    && file.deletingPathExtension().lastPathComponent.caseInsensitiveCompare(stem.lastPathComponent) == .orderedSame
+            }
+        let useSpecific = ambiguous || FileManager.default.fileExists(atPath: specific.path)
+        return try publish(image, anchorURL: audioURL, destination: useSpecific ? specific : shared, overwrite: overwrite)
     }
 
     func saveCue(_ image: Data, sheetURL: URL, audioURL: URL, album: String, overwrite: Bool, automatic: Bool) async throws -> URL {

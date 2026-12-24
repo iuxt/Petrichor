@@ -10,6 +10,7 @@ final class AutomaticArtworkDownloader {
     private let writer: any DownloadedArtworkWriting
     private var subscriptions = Set<AnyCancellable>()
     private var task: Task<Void, Never>?
+    private var tagTasks: [UUID: Task<Void, Never>] = [:]
     private var activeKey: String?
     private var attempts: [String: Date] = [:]
 
@@ -21,6 +22,18 @@ final class AutomaticArtworkDownloader {
         self.search = search
         self.service = service
         self.writer = writer
+        // Cancel synchronously on opt-out, even if the user turns it back on
+        // before the next run-loop delivery or no player is connected.
+        self.settings.$automaticallyDownloadArtwork
+            .sink { [weak self] enabled in
+                guard !enabled, let self else { return }
+                self.task?.cancel()
+                self.task = nil
+                self.activeKey = nil
+                for download in self.tagTasks.values { download.cancel() }
+                self.tagTasks.removeAll()
+            }
+            .store(in: &subscriptions)
     }
 
     func connect(playbackManager: PlaybackManager) {
@@ -44,7 +57,10 @@ final class AutomaticArtworkDownloader {
             .store(in: &subscriptions)
     }
 
-    deinit { task?.cancel() }
+    deinit {
+        task?.cancel()
+        for download in tagTasks.values { download.cancel() }
+    }
 
     private func update(track: Track?, isPlaying: Bool, playbackRequested: Bool, playbackManager: PlaybackManager) {
         guard settings.automaticallyDownloadArtwork, playbackRequested, let track else {
@@ -77,6 +93,7 @@ final class AutomaticArtworkDownloader {
                                                    albumTitle: track.album, cueSheetURL: track.cueSegment?.sheetURL)
                 if await ArtworkResolver.shared.artworkData(for: request) != nil { return }
                 try Task.checkCancellation()
+                guard self?.settings.automaticallyDownloadArtwork == true else { return }
                 let candidates = try await search.search(provider: provider, title: track.title, artist: track.artist)
                 try Task.checkCancellation()
                 guard let candidate = query.automaticMatch(in: candidates, requireAlbum: track.cueSegment != nil) else {
@@ -104,14 +121,17 @@ final class AutomaticArtworkDownloader {
     func downloadAfterTagSave(_ candidate: OnlineTagCandidate, audioURL: URL,
                               album: String, playbackManager: PlaybackManager) {
         guard settings.automaticallyDownloadArtwork else { return }
-        Task { [weak self, weak playbackManager] in
+        let id = UUID()
+        tagTasks[id] = Task { [weak self, weak playbackManager] in
             guard let self else { return }
+            defer { self.tagTasks[id] = nil }
             do {
                 if let savedURL = try await self.saveIfMissing(candidate, audioURL: audioURL,
                                                                 album: album, playbackManager: playbackManager) {
                     self.notifySaved(savedURL, for: audioURL)
                 }
             } catch {
+                guard !Task.isCancelled else { return }
                 if case ArtworkDownloadError.existingArtwork = error { return }
                 self.notifyFailure(for: audioURL, reason: self.failureReason(for: error))
             }
@@ -123,10 +143,12 @@ final class AutomaticArtworkDownloader {
         let request = ArtworkRequest.album(albumId: nil, representativeTrackURL: audioURL, albumTitle: album, cueSheetURL: cueSheetURL)
         if await ArtworkResolver.shared.artworkData(for: request) != nil { return nil }
         try Task.checkCancellation()
+        guard settings.automaticallyDownloadArtwork else { return nil }
         let image = try await service.download(for: candidate)
         try Task.checkCancellation()
         if await ArtworkResolver.shared.artworkData(for: request) != nil { return nil }
         try Task.checkCancellation()
+        guard settings.automaticallyDownloadArtwork else { return nil }
         let savedURL: URL
         if let cueSheetURL {
             savedURL = try await writer.saveCue(image, sheetURL: cueSheetURL, audioURL: audioURL,

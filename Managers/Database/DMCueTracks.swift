@@ -79,9 +79,7 @@ extension DatabaseManager {
                 }
                 result += prepared
                 claimedSources.formUnion(sources.map(\.path))
-            } catch let error as DatabaseError {
-                throw error
-            } catch {
+            } catch let error as CueSheet.ParseError {
                 Logger.warning("Ignoring unusable CUE sheet \(sheetURL.lastPathComponent): \(error)")
             }
         }

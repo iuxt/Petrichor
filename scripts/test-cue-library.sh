@@ -88,6 +88,12 @@ import Foundation
         try content.replacingOccurrences(of: "Second", with: "Renamed").write(to: cue, atomically: true, encoding: .utf8)
         let refreshed = try await database.prepareCueTracks(sheets: [cue], audioURLs: [source], folderId: 7, existing: [old.libraryPath: old]).map(\.0)
         precondition(refreshed[1].title == "Renamed" && refreshed[1].trackId == 42 && refreshed[1].playCount == 9 && refreshed[1].dateAdded == old.dateAdded)
+        try FileManager.default.removeItem(at: cue)
+        do {
+            _ = try await database.prepareCueTracks(sheets: [cue], audioURLs: [source], folderId: 7, existing: [old.libraryPath: old])
+            preconditionFailure("CUE I/O failures must abort before deleting existing virtual tracks")
+        } catch is CocoaError { }
+        try content.write(to: cue, atomically: true, encoding: .utf8)
         // A transient source failure must abort before scan reconciliation can
         // delete existing virtual IDs and their listening history.
         var unreadable = metadata

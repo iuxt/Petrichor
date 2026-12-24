@@ -58,22 +58,7 @@ extension PlaylistManager {
 
                 Logger.info("Incremented play count for track: \(track.title) (now: \(newPlayCount))")
                 
-                updateSmartPlaylistCounts()
-                
-                // Refresh smart playlists affected by play count/last played changes
-                Task.detached(priority: .background) { [weak self] in
-                    guard let self = self else { return }
-
-                    // Snapshot the (value-type) playlists array on the main actor before
-                    // iterating, since `self.playlists` is main-actor-isolated.
-                    let playlists = await MainActor.run { self.playlists }
-                    for playlist in playlists where playlist.type == .smart && !playlist.isUserEditable {
-                        if playlist.name == DefaultPlaylists.mostPlayed ||
-                           playlist.name == DefaultPlaylists.recentlyPlayed {
-                            await self.loadSmartPlaylistTracks(playlist)
-                        }
-                    }
-                }
+                updateSmartPlaylists(playbackChange: true)
             } catch {
                 Logger.error("Failed to update play count: \(error)")
             }

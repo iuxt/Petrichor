@@ -78,15 +78,19 @@ actor Images: OnlineArtworkServing {
     var count = 0
     var cancelledDownloads = 0
     var suspended = true
-    var continuation: CheckedContinuation<Void, Never>?
+    var continuations: [CheckedContinuation<Void, Never>] = []
     var image = Data("cover".utf8)
     func download(for candidate: OnlineTagCandidate) async throws -> Data {
         count += 1
-        if suspended { await withCheckedContinuation { continuation = $0 } }
+        if suspended { await withCheckedContinuation { continuations.append($0) } }
         if Task.isCancelled { cancelledDownloads += 1 }
         return image
     }
-    func resume() { suspended = false; continuation?.resume(); continuation = nil }
+    func resume() {
+        suspended = false
+        continuations.forEach { $0.resume() }
+        continuations.removeAll()
+    }
     func replace() { image = Data("replacement".utf8) }
 }
 @main struct Harness {
@@ -207,6 +211,19 @@ actor Images: OnlineArtworkServing {
         for reason in ["pause", "stop", "opt-out", "provider", "album"] {
             await verifyCancellation(reason)
         }
+        let tagSettings = LyricsDownloadSettings(), tagImages = Images()
+        tagSettings.automaticallyDownloadArtwork = true
+        let tagged = AutomaticArtworkDownloader(settings: tagSettings, service: tagImages)
+        let candidate = OnlineTagCandidate(songID: "2", title: "First", artist: "Artist", album: "Album")
+        for source in [a, b] {
+            tagged.downloadAfterTagSave(candidate, audioURL: source, album: "Album", playbackManager: playback)
+        }
+        await wait { await tagImages.count == 2 }
+        tagSettings.automaticallyDownloadArtwork = false
+        tagSettings.automaticallyDownloadArtwork = true
+        await tagImages.resume()
+        await wait { await tagImages.cancelledDownloads == 2 }
+        precondition(!FileManager.default.fileExists(atPath: sub.appendingPathComponent("Album.jpg").path))
         print("CUE artwork workflows: opt-in, loading transitions, cancellation, multi-file notifications and manual replacement passed")
     }
 }

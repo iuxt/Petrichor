@@ -81,6 +81,13 @@ func expect(_ condition: Bool, _ message: String) { if !condition { fatalError(m
             fatalError("Existing artwork must not be replaced")
         } catch ArtworkDownloadError.existingArtwork { }
         expect(try Data(contentsOf: albumURL) == image, "Existing artwork must remain untouched")
+        let titleSong = root.appendingPathComponent("Album.flac")
+        try Data("audio".utf8).write(to: titleSong)
+        let individual = try await store.saveManual(Data("single".utf8), for: titleSong, album: "Album", overwrite: true)
+        expect(individual.lastPathComponent == "Album.flac.jpg", "A title track needs a distinct JPEG")
+        expect(try Data(contentsOf: albumURL) == image, "Must preserve shared album image")
+        expect(ExternalArtworkResolver.artworkURL(forAudioURL: titleSong, candidates: [albumURL, individual],
+                                                 albumTitle: "Album") == individual, "Prefer song-specific cover")
         try FileManager.default.removeItem(at: albumURL)
         let songURL = try await store.save(image, for: audio, album: "Different", matchedAlbum: "Other")
         expect(songURL.lastPathComponent == "Song.jpg", "Mismatched albums should use the song filename")

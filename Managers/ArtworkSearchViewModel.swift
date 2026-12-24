@@ -119,7 +119,7 @@ final class ArtworkSearchViewModel: ObservableObject {
                     url = try await writer.saveCue(image, sheetURL: segment.sheetURL, audioURL: segment.albumSourceURL,
                                                    album: album, overwrite: overwrite, automatic: false)
                 } else {
-                    url = try await writer.saveManual(image, for: audioURL, overwrite: overwrite)
+                    url = try await writer.saveManual(image, for: audioURL, album: album, overwrite: overwrite)
                 }
                 guard let self, !Task.isCancelled, self.generation == generation else { return }
                 ArtworkResolver.shared.invalidateMemoryCache()

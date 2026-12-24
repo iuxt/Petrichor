@@ -325,24 +325,10 @@ extension DatabaseManager {
     }
     
     func updateFolderMetadata(_ folderId: Int64, precomputedHash: String? = nil) async throws {
-        // First, get the folder and calculate hash outside the database transaction
-        let folderData = try await dbQueue.read { db in
+        guard let folder = try await dbQueue.read({ db in
             try Folder.fetchOne(db, key: folderId)
-        }
-
-        guard let folder = folderData else { return }
-
-        // Reuse the hash computed during the refresh-check when available; the scan
-        // doesn't mutate files, so the pre-scan hash is still valid here. Otherwise
-        // hash the tree now. (`??` can't host an `await` on its right side — it's an
-        // autoclosure that doesn't support concurrency — so spell the fallback out.)
-        let hash: String?
-        if let precomputedHash {
-            hash = precomputedHash
-        } else {
-            hash = await FilesystemUtils.computeFolderHash(for: folder.url)
-        }
-        
+        }) else { return }
+        let hash = precomputedHash
         let modified = try? folder.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
         try await dbQueue.write { db in
             guard var folder = try Folder.fetchOne(db, key: folderId) else { return }
@@ -353,6 +339,7 @@ extension DatabaseManager {
                 folder.shasumHash = hash
                 Logger.info("Updated hash for folder \(folder.name)")
             } else {
+                folder.shasumHash = nil
                 Logger.warning("Failed to calculate hash for folder \(folder.name)")
             }
             
@@ -476,6 +463,12 @@ extension DatabaseManager {
 
         let scanState = ScanState()
 
+        // Never certify files that arrived after enumeration as already scanned.
+        var scanHash = precomputedHash
+        if scanHash == nil {
+            scanHash = await FilesystemUtils.computeFolderHash(for: folder.url)
+        }
+
         // Single-pass enumeration: collect music files, unsupported files, and artwork
         let enumeration = try enumerateFolderContents(
             from: folder.url,
@@ -531,7 +524,7 @@ extension DatabaseManager {
 
         // If no music files found, we're done
         if musicFiles.isEmpty {
-            try await finalizeScan(folderId: folderId, folder: folder, precomputedHash: precomputedHash, scanState: scanState)
+            try await finalizeScan(folderId: folderId, folder: folder, precomputedHash: scanHash, scanState: scanState)
             return
         }
 
@@ -553,7 +546,7 @@ extension DatabaseManager {
         try await finalizeScan(
             folderId: folderId,
             folder: folder,
-            precomputedHash: precomputedHash,
+            precomputedHash: scanHash,
             scanState: scanState
         )
     }

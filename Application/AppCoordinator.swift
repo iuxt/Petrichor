@@ -58,6 +58,8 @@ class AppCoordinator: ObservableObject {
         hadFoldersAtStartup = !libraryManager.folders.isEmpty
         
         Self.shared = self
+        NotificationCenter.default.addObserver(self, selector: #selector(saveDuringPlayback),
+                                               name: Notification.Name("SavePlaybackState"), object: nil)
         
         // Check if library is empty at startup - if so, clear any saved state
         if !hadFoldersAtStartup {
@@ -76,6 +78,7 @@ class AppCoordinator: ObservableObject {
     }
     
     deinit {
+        NotificationCenter.default.removeObserver(self, name: Notification.Name("SavePlaybackState"), object: nil)
         // Clean up any remaining observers
         if didRegisterLibraryObserver {
             NotificationCenter.default.removeObserver(
@@ -96,6 +99,11 @@ class AppCoordinator: ObservableObject {
         playbackManager.currentTrack = nil
     }
     
+    @MainActor @objc private func saveDuringPlayback() {
+        guard !isRestoringPlayback else { return }
+        savePlaybackState(for: true)
+    }
+
     @MainActor
     func savePlaybackState(for calledFromStateTimer: Bool = false) {
         // Only save if we have a current track
@@ -276,18 +284,14 @@ class AppCoordinator: ObservableObject {
         var restoredQueue: [Track] = []
         restoredQueue.reserveCapacity(state.queueTrackIds.count)
         
+        var originalIndices: [Int] = []
         for (index, trackId) in state.queueTrackIds.enumerated() {
-            if let track = trackIdMap[trackId] {
-                restoredQueue.append(track)
-            } else if index < state.queueTrackPaths.count {
-                // Fallback to path matching
-                let path = state.queueTrackPaths[index]
-                if let track = trackPathMap[path] {
-                    restoredQueue.append(track)
-                }
-            }
+            let path = state.queueTrackPaths.indices.contains(index) ? state.queueTrackPaths[index] : nil
+            guard let track = trackIdMap[trackId] ?? path.flatMap({ trackPathMap[$0] }) else { continue }
+            originalIndices.append(index)
+            restoredQueue.append(track.withRowID(UUID()))
         }
-        
+
         // Check if we restored at least 50% queue (songs may have been removed)
         let restorationRatio = Double(restoredQueue.count) / Double(state.queueTrackPaths.count)
         if restorationRatio < 0.5 {
@@ -308,7 +312,7 @@ class AppCoordinator: ObservableObject {
         
         // Set the queue
         playlistManager.currentQueue = restoredQueue
-        playlistManager.currentQueueIndex = state.restoredQueueIndex(in: restoredQueue)
+        playlistManager.currentQueueIndex = state.restoredQueueIndex(in: restoredQueue, originalIndices: originalIndices)
         playlistManager.currentQueueSource = state.queueSourceEnum
         
         // Try to restore the source context
@@ -324,8 +328,8 @@ class AppCoordinator: ObservableObject {
         }
         
         // Find and prepare the current track
-        if let currentTrackId = state.currentTrackId,
-           let currentTrack = restoredQueue.first(where: { $0.trackId == currentTrackId }) {
+        let currentTrack = restoredQueue[playlistManager.currentQueueIndex]
+        if currentTrack.trackId == state.currentTrackId || currentTrack.libraryPath == state.currentTrackPath {
             // Verify the file exists and is accessible
             let fileManager = FileManager.default
             guard fileManager.fileExists(atPath: currentTrack.url.path) else {

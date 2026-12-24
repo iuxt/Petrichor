@@ -158,3 +158,56 @@ swiftc -parse-as-library -I "$products" -I "$sqlite_module" "$test_dir/Fixture.s
     Managers/Database/DatabaseMigration.swift "$test_dir/Test.swift" "$products/GRDB.o" \
     -lsqlite3 -o "$test_dir/check"
 "$test_dir/check" "$test_dir/library.db"
+
+# A foreign-key failure during snapshot replacement must also roll back the
+# metadata and deletion of the original members. Use the real schema and writer.
+cat > "$test_dir/Snapshot.swift" <<'SWIFT'
+import Foundation
+import GRDB
+enum Logger { static func info(_ message: String) {} }
+struct Track: TableRecord {
+    static let databaseTableName = "tracks"
+    let trackId: Int64?
+}
+struct PlaylistFileBacking {}
+SWIFT
+sed -n -e '/^enum PlaylistType:/,/^}/p' -e '/^struct SmartPlaylistCriteria:/,/^}/p' \
+    -e '/^struct Playlist: /,/^    \/\/ Associations/p' Models/Core/Playlist.swift >> "$test_dir/Snapshot.swift"
+printf '}\nextension Database {\n' >> "$test_dir/Snapshot.swift"
+sed -n '/^    func createTableIfNotExists(/,/^    }/p' Managers/Database/DatabaseMigration.swift >> "$test_dir/Snapshot.swift"
+printf '}\nstruct DatabaseManager { let dbQueue: DatabasePool\n' >> "$test_dir/Snapshot.swift"
+sed -n '/^    static func createPlaylistsTable(/,/^    }/p; /^    static func createPlaylistTracksTable(/,/^    }/p' \
+    Managers/Database/DMSetup.swift >> "$test_dir/Snapshot.swift"
+sed -n '/^    func saveSmartPlaylist(/,/^    }/p' Managers/Database/DMPlaylists.swift >> "$test_dir/Snapshot.swift"
+cat >> "$test_dir/Snapshot.swift" <<'SWIFT'
+}
+@main struct SnapshotTest {
+    static func main() async throws {
+        let pool = try DatabasePool(path: CommandLine.arguments[1])
+        let manager = DatabaseManager(dbQueue: pool)
+        try await pool.write { db in
+            try db.execute(sql: "CREATE TABLE tracks(id INTEGER PRIMARY KEY); INSERT INTO tracks VALUES(1)")
+            try DatabaseManager.createPlaylistsTable(in: db)
+            try DatabaseManager.createPlaylistTracksTable(in: db)
+        }
+        var list = Playlist(name: "Old", criteria: SmartPlaylistCriteria(autoUpdate: false))
+        try await manager.saveSmartPlaylist(list, snapshot: [Track(trackId: 1)])
+        list.name = "New"
+        do {
+            try await manager.saveSmartPlaylist(list, snapshot: [Track(trackId: 2)])
+            fatalError("Saving a removed track must fail")
+        } catch let error as DatabaseError {
+            precondition(error.resultCode == .SQLITE_CONSTRAINT)
+        }
+        try await pool.read { db in
+            let saved = try Playlist.fetchOne(db)
+            let members = try PlaylistTrack.fetchAll(db)
+            precondition(saved?.name == "Old" && members.map(\.trackId) == [1])
+        }
+        print("Frozen playlist rollback passed")
+    }
+}
+SWIFT
+swiftc -parse-as-library -I "$products" -I "$sqlite_module" "$test_dir/Snapshot.swift" \
+    Models/Core/PlaylistTrack.swift "$products/GRDB.o" -lsqlite3 -o "$test_dir/snapshot"
+"$test_dir/snapshot" "$test_dir/snapshot.db"

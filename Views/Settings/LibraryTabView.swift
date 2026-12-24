@@ -471,8 +471,12 @@ struct LibraryTabView: View {
         }
 
         Task {
+            let playlists = AppCoordinator.shared?.playlistManager
+            await playlists?.prepareForLibraryReset()
+            defer { playlists?.releaseFileAccess() }
             do {
                 try await libraryManager.resetAllData()
+                playlists?.reloadAfterLibraryReset()
                 Logger.info("All library data has been reset")
             } catch {
                 Logger.error("Failed to reset library data: \(error)")

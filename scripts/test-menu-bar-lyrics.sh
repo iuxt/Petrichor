@@ -134,7 +134,9 @@ class LibraryManager {
         func beginReload() {
             store.cached[track.id] = nil
             NotificationCenter.default.post(name: .downloadedLyricsDidChange, object: track.url)
-            pump()
+            // Wait for the queued reload itself, even under concurrent build load.
+            let deadline = Date().addingTimeInterval(1)
+            while store.pending == nil && Date() < deadline { pump(0.01) }
             precondition(store.pending != nil)
             precondition(item.length == 200 && button.bounds.width == expandedWidth,
                          "Loading must keep the expanded status item width")

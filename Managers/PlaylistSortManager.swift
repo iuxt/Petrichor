@@ -17,13 +17,9 @@ class PlaylistSortManager: ObservableObject {
     @AppStorage("playlistSortAscending")
     private var sortAscendingData = Data()
 
-    private var sortFields: [UUID: String] = [:] {
-        didSet { savePreferences() }
-    }
+    private var sortFields: [UUID: String] = [:]
 
-    private var sortAscending: [UUID: Bool] = [:] {
-        didSet { savePreferences() }
-    }
+    private var sortAscending: [UUID: Bool] = [:]
 
     init() {
         migrateFromLegacyKey()
@@ -50,11 +46,13 @@ class PlaylistSortManager: ObservableObject {
 
     func setSortField(_ field: TrackSortField, for playlistID: UUID) {
         sortFields[playlistID] = field.rawValue
+        savePreferences()
         objectWillChange.send()
     }
 
     func setSortAscending(_ ascending: Bool, for playlistID: UUID) {
         sortAscending[playlistID] = ascending
+        savePreferences()
         objectWillChange.send()
     }
 

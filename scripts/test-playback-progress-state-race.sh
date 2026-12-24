@@ -26,10 +26,13 @@ finish_start = state_end
 finish_end = source.index("/// Reconfigures the audio processing graph", finish_start)
 finish_body = source[finish_start:finish_end]
 
-if "sfbPlayer.playbackState != .stopped" not in finish_body:
-    raise SystemExit(
-        "SFB end-of-audio handling must ignore stale EOF callbacks once replacement playback is active."
-    )
+if "self.activeDecoder === decoder" not in finish_body or "self.activeDecoder = nil" not in finish_body:
+    raise SystemExit("Only the current decoder may finish, exactly once.")
+if "audioPlayerEndOfAudio(" in source or "renderingComplete decoder:" not in source:
+    raise SystemExit("Use decoder-specific rendering completion and let SFB stop the engine.")
+play = source[source.index("func play(url:"):source.index("if shouldPreBuffer {")]
+if "state = .ready" not in play:
+    raise SystemExit("A direct load must notify readiness even when replacing a paused track.")
 
 manager = Path("Managers/PlaybackManager.swift").read_text()
 timer_start = manager.index("private func startProgressUpdateTimer")
@@ -118,3 +121,79 @@ for function_name in (
 
 print("Playback progress state race checks passed")
 PY
+
+# Exercise the production state transitions without opening an audio device.
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/Backend.swift" <<'SWIFT'
+import Foundation
+typealias AudioEntryId = Int
+enum AudioPlayerState { case ready, playing, paused, stopped }
+enum Reason { case eof }
+protocol PCMDecoding: AnyObject {}
+struct InputSource {
+    enum Flags { case loadFilesInMemory }
+    init(for url: URL, flags: Flags) throws {}
+}
+final class AudioDecoder: PCMDecoding {
+    init(url: URL) throws {}
+    init(inputSource: InputSource) throws {}
+}
+enum Logger { static func info(_ s: String) {}; static func warning(_ s: String) {} }
+final class Player {
+    var decoder: (any PCMDecoding)?
+    func play(_ decoder: any PCMDecoding) throws { self.decoder = decoder }
+    func pause() {}
+}
+final class Delegate {
+    var paused = 0, finished: [Int] = []
+    func backendStateChanged(with state: AudioPlayerState, previous: AudioPlayerState) {
+        if state == .paused { paused += 1 }
+    }
+    func backendDidFinishPlaying(entryId: Int, stopReason: Reason, progress: Double, duration: Double) {
+        finished.append(entryId)
+    }
+}
+final class Backend {
+    var activeDecoder: (any PCMDecoding)?
+    var currentEntryId: Int?, currentURL: URL?
+    var playGeneration = 0
+    let currentPlaybackProgress = 10.0, duration = 10.0
+    let sfbPlayer = Player()
+    let backendDelegate: Delegate? = Delegate()
+    static func shouldPreBuffer(url: URL) -> Bool { false }
+    func handlePlaybackError(_ error: Error, entryId: Int) { fatalError() }
+SWIFT
+sed -n -e '/^    private(set) var state:/,/^    }/p' \
+       -e '/^    func play(url:/,/^    }/p' \
+       -e '/^    private func startDecoder(/,/^    }/p' \
+       -e '/^    func handleEndOfAudio(/,/^    }/p' Core/Playback/SFBPlaybackBackend.swift >> "$tmp/Backend.swift"
+cat >> "$tmp/Backend.swift" <<'SWIFT'
+}
+@main struct Test {
+    static func drain() async {
+        await withCheckedContinuation { c in DispatchQueue.main.async { c.resume() } }
+    }
+    @MainActor static func main() async {
+        let backend = Backend(), url = URL(fileURLWithPath: "/fixture")
+        let events = backend.backendDelegate!
+        backend.play(url: url, entryId: 1, startPaused: true)
+        await drain()
+        let prior = events.paused, first = backend.sfbPlayer.decoder!
+        backend.play(url: url, entryId: 2, startPaused: true)
+        await drain()
+        precondition(events.paused > prior)
+        backend.play(url: url, entryId: 3)
+        let current = backend.sfbPlayer.decoder!
+        backend.handleEndOfAudio(first)
+        await drain()
+        precondition(backend.state == .playing && events.finished.isEmpty)
+        backend.handleEndOfAudio(current)
+        backend.handleEndOfAudio(current)
+        await drain()
+        precondition(backend.state == .stopped && events.finished == [3])
+    }
+}
+SWIFT
+swiftc -parse-as-library "$tmp/Backend.swift" -o "$tmp/test"
+"$tmp/test"

@@ -50,7 +50,7 @@ jobs:
 
           {
             printf 'Petrichor %s\n\n' "$VERSION"
-            printf 'This release artifact is unsigned and not notarized.\n\n'
+            printf 'The DMG is unsigned. The app is ad-hoc signed for App Sandbox and is not notarized.\n\n首次升级到沙盒版时，若旧的文件夹授权失效，请重新选择音乐目录。\n\n'
             printf '## 安装与首次打开\n\n'
             printf '将 Petrichor 拖入“应用程序”目录。如果提示“Petrichor 已损坏，无法打开”或无法验证开发者，确认下载来源可信后，在“终端”中运行：\n\n'
             printf '```bash\n'

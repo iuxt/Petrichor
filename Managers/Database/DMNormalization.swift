@@ -158,12 +158,11 @@ extension DatabaseManager {
 
         let query = Album.filter(Album.Columns.normalizedTitle == normalizedTitle)
 
-        if let albumArtist = albumArtist, !albumArtist.isEmpty, albumArtist != "Unknown Artist",
-           let normalizedArtist = normalizedArtistName {
-            if let artist = try Artist
-                .filter((Artist.Columns.name == albumArtist) || (Artist.Columns.normalizedName == normalizedArtist))
-                .fetchOne(db),
-               let artistId = artist.id {
+        let resolvedArtist: Artist?
+        if let albumArtist, normalizedArtistName != nil {
+            // Resolve aliases before looking up existing album relationships.
+            resolvedArtist = try findOrCreateArtist(albumArtist, in: db, cache: cache)
+            if let artistId = resolvedArtist?.id {
                 // Find albums that have this artist as an album artist
                 let albumIdsWithArtist = try AlbumArtist
                     .filter(AlbumArtist.Columns.artistId == artistId)
@@ -180,6 +179,7 @@ extension DatabaseManager {
                 }
             }
         } else {
+            resolvedArtist = nil
             // No album artist info, fall back to title-only matching
             if let existingAlbum = try query.fetchOne(db) {
                 cache?.albums[cacheKey] = existingAlbum
@@ -191,18 +191,14 @@ extension DatabaseManager {
         let album = Album(title: title)
         try album.insert(db)
 
-        // If we have an album artist, create the relationship
-        if let albumArtist = albumArtist, !albumArtist.isEmpty, albumArtist != "Unknown Artist" {
-            let artist = try findOrCreateArtist(albumArtist, in: db, cache: cache)
-            if let artistId = artist.id, let albumId = album.id {
-                let albumArtist = AlbumArtist(
-                    albumId: albumId,
-                    artistId: artistId,
-                    role: AlbumArtist.Role.primary,
-                    position: 0
-                )
-                try albumArtist.insert(db)
-            }
+        if let artistId = resolvedArtist?.id, let albumId = album.id {
+            let relation = AlbumArtist(
+                albumId: albumId,
+                artistId: artistId,
+                role: AlbumArtist.Role.primary,
+                position: 0
+            )
+            try relation.insert(db)
         }
 
         cache?.albums[cacheKey] = album
@@ -296,7 +292,7 @@ extension DatabaseManager {
 
         // Update release year if not set
         if album.releaseYear == nil && !track.year.isEmpty && track.year != "Unknown Year" {
-            if let year = Int(track.year) {
+            if let year = Int(track.year), (1900...2100).contains(year) {
                 album.releaseYear = year
                 needsUpdate = true
             }

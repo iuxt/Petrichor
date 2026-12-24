@@ -7,12 +7,13 @@ enum ID3TrackMetadataContainer: Equatable, Sendable {
     case wave
     case aiff
     case trueAudio
+    case flac
     case nativeMetadata
     case unsafeID3Carrier
 
     var supportsSelectiveWriting: Bool {
         switch self {
-        case .mpeg, .wave, .aiff, .trueAudio:
+        case .mpeg, .wave, .aiff, .trueAudio, .flac:
             return true
         case .none, .nativeMetadata, .unsafeID3Carrier:
             return false
@@ -49,6 +50,8 @@ enum ID3TrackMetadataWriter {
             return .trueAudio
         case PTID3ContainerKindUnsafeID3Carrier.rawValue:
             return .unsafeID3Carrier
+        case PTID3ContainerKindFLAC.rawValue:
+            return .flac
         case PTID3ContainerKindNativeMetadata.rawValue:
             return .nativeMetadata
         default:

@@ -45,6 +45,42 @@ final class PlaylistManager: ObservableObject {
     internal let playlistFileStore = PlaylistFileStore()
     private var filePlaylistLoadTask: Task<Void, Never>?
 
+    // Serialize the full read/modify/publish cycle, including the main-actor
+    // snapshot. A second edit must see the first edit's new backing content.
+    private var fileBusy = false
+    private var fileWaiters: [CheckedContinuation<Void, Never>] = []
+
+    func acquireFileAccess() async {
+        if fileBusy {
+            await withCheckedContinuation { fileWaiters.append($0) }
+        } else {
+            fileBusy = true
+        }
+    }
+
+    func releaseFileAccess() {
+        if fileWaiters.isEmpty { fileBusy = false }
+        else { fileWaiters.removeFirst().resume() }
+    }
+
+    func prepareForLibraryReset() async {
+        invalidateFilePlaylistLoad()
+        smartPlaylistLoads.removeAll()
+        let writes = smartPlaylistPersistenceTasks.values.map(\.task)
+        for write in writes { write.cancel() }
+        for write in writes { await write.value }
+        await acquireFileAccess()
+    }
+
+    func reloadAfterLibraryReset() {
+        loadedSmartPlaylistIDs.removeAll()
+        currentPlaylist = nil
+        smartPlaylistToEdit = nil
+        regularPlaylistToEdit = nil
+        tracksToAddToNewPlaylist.removeAll()
+        loadPlaylists()
+    }
+
     internal func invalidateFilePlaylistLoad() {
         filePlaylistLoadTask?.cancel()
         filePlaylistLoadTask = nil
@@ -53,6 +89,7 @@ final class PlaylistManager: ObservableObject {
     /// Smart playlists whose tracks are currently being loaded, to collapse concurrent
     /// duplicate loads (e.g. PlaylistDetailView firing onAppear + onChange together).
     /// Mutated only on the main actor.
+    internal var loadedSmartPlaylistIDs = Set<UUID>()
     internal var smartPlaylistLoads: [UUID: (criteria: SmartPlaylistCriteria?, token: UUID)] = [:]
 
     internal var smartPlaylistPersistenceTasks: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
@@ -126,6 +163,9 @@ final class PlaylistManager: ObservableObject {
         let dbManager = libraryManager.databaseManager
 
         filePlaylistLoadTask = Task {
+            await acquireFileAccess()
+            defer { releaseFileAccess() }
+            guard !Task.isCancelled else { return }
             let result = await playlistFileStore.loadPlaylists(from: folders, databaseManager: dbManager)
             guard !Task.isCancelled else { return }
             await MainActor.run {

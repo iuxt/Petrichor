@@ -312,7 +312,7 @@ run_build() {
     return ${PIPESTATUS[0]}
 }
 
-# Run an unsigned local xcodebuild build for personal packaging
+# Use ad-hoc signing so Xcode includes the app sandbox entitlements.
 run_local_build() {
     local log_file="$1"
     local arch="$2"
@@ -330,10 +330,12 @@ run_local_build() {
         "OTHER_CPLUSPLUSFLAGS=$CXX_EXPERIMENTAL_FLAGS"
         "ARCHS=$arch"
         ONLY_ACTIVE_ARCH=NO
-        CODE_SIGNING_ALLOWED=NO
-        CODE_SIGNING_REQUIRED=NO
-        CODE_SIGN_IDENTITY=
-        CODE_SIGN_ENTITLEMENTS=
+        CODE_SIGNING_ALLOWED=YES
+        CODE_SIGNING_REQUIRED=YES
+        CODE_SIGN_STYLE=Manual
+        CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+        CODE_SIGN_IDENTITY=-
+        DEVELOPMENT_TEAM=
     )
 
     if [ "$VERBOSE" = false ]; then
@@ -518,7 +520,7 @@ create_local_installer() {
     local dmg_path="$BUILD_DIR/${APP_NAME}-${VERSION}-$suffix-local.dmg"
     local error_log="$BUILD_DIR/build-local-$suffix.log"
 
-    info "Building app for $display_name without code signing..."
+    info "Building sandboxed app for $display_name with ad-hoc signing..."
     run_local_build "$error_log" "$arch" "$derived_data"
 
     local products_dir="$derived_data/Build/Products/$CONFIGURATION"
@@ -534,6 +536,15 @@ create_local_installer() {
     rm -rf "$export_path"
     mkdir -p "$export_path"
     ditto "$built_app" "$export_path/$APP_NAME.app"
+    local packaged_app="$export_path/$APP_NAME.app"
+    codesign --verify --strict "$packaged_app" || return 1
+    codesign -d --xml --entitlements - "$packaged_app" | python3 -c '
+import plistlib, sys
+entitlements = plistlib.loads(sys.stdin.buffer.read())
+for key in ("app-sandbox", "files.user-selected.read-write", "files.bookmarks.app-scope", "network.client"):
+    if entitlements.get("com.apple.security." + key) is not True:
+        sys.exit("Missing sandbox entitlement: " + key)
+' || return 1
 
     if [ "$GENERATE_DS_STORE" = true ]; then
         local generate_status=0

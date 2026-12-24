@@ -7,6 +7,8 @@
 #include <taglib/dsdifffile.h>
 #include <taglib/dsffile.h>
 #include <taglib/flacfile.h>
+#include <taglib/flacpicture.h>
+#include <taglib/xiphcomment.h>
 #include <taglib/id3v2header.h>
 #include <taglib/id3v2tag.h>
 #include <taglib/mpegfile.h>
@@ -177,7 +179,7 @@ PTID3ContainerKind probeContainer(const char *path)
         if(hasAudioProperties(file)) {
             return file.hasID3v2Tag()
                 ? PTID3ContainerKindUnsafeID3Carrier
-                : PTID3ContainerKindNativeMetadata;
+                : PTID3ContainerKindFLAC;
         }
     } catch(const std::exception &) {
     }
@@ -557,6 +559,45 @@ TagLib::ID3v2::Version versionForTag(const Tag *tag)
     return TagLib::ID3v2::v4;
 }
 
+// Keep the original Xiph field lists intact, including duplicate values and
+// noncanonical numbers such as 02/10. Only touch explicitly edited fields.
+bool writeFLAC(const char *path, const PTID3MetadataOperation *operations, size_t count)
+{
+    static constexpr const char *keys[] = {
+        "TITLE", "ARTIST", "ALBUM", "ALBUMARTIST", "COMPOSER", "GENRE",
+        "DATE", "TRACKNUMBER", "TRACKTOTAL", "DISCNUMBER", "DISCTOTAL",
+        "BPM", "COMPILATION", "DESCRIPTION", "LYRICS"
+    };
+    static_assert(std::size(keys) == PTID3MetadataFieldEmbeddedArtwork);
+    TagLib::FLAC::File file(path);
+    if(!file.isValid() || file.readOnly() || file.hasID3v2Tag()) {
+        return false;
+    }
+    auto *tag = file.xiphComment(true);
+    for(size_t i = 0; i < count; ++i) {
+        const auto &op = operations[i];
+        if(op.field == PTID3MetadataFieldEmbeddedArtwork) {
+            file.removePictures();
+            tag->removeAllPictures();
+            if(op.action == PTID3PatchActionSet) {
+                auto *picture = new TagLib::FLAC::Picture;
+                picture->setType(TagLib::FLAC::Picture::FrontCover);
+                picture->setMimeType(op.value);
+                picture->setData(ByteVector(reinterpret_cast<const char *>(op.data),
+                                            static_cast<unsigned int>(op.dataSize)));
+                file.addPicture(picture);
+            }
+        } else {
+            const auto key = keys[op.field];
+            tag->removeFields(key);
+            if(op.action == PTID3PatchActionSet) {
+                tag->addField(key, String(op.value, String::UTF8));
+            }
+        }
+    }
+    return file.save();
+}
+
 bool writeMPEG(
     const char *path,
     const PTID3MetadataOperation *operations,
@@ -680,6 +721,9 @@ bool PTID3WriteMetadataAtPath(
                 "This ID3 container does not have a verified selective writer."
             );
             return false;
+        case PTID3ContainerKindFLAC:
+            saved = writeFLAC(path, operations, operationCount);
+            break;
         case PTID3ContainerKindNativeMetadata:
         case PTID3ContainerKindNone:
             setError(

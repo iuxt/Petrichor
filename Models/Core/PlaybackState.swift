@@ -121,8 +121,14 @@ struct PlaybackState: Codable {
     }
 
     // Helper to convert back to RepeatMode enum
-    func restoredQueueIndex(in tracks: [Track]) -> Int {
+    func restoredQueueIndex(in tracks: [Track], originalIndices: [Int]? = nil) -> Int {
         guard !tracks.isEmpty else { return -1 }
+        let preferred = originalIndices.map { $0.firstIndex(of: currentQueueIndex) } ?? currentQueueIndex
+        if let preferred, tracks.indices.contains(preferred),
+           (currentTrackId != nil && tracks[preferred].trackId == currentTrackId
+            || tracks[preferred].libraryPath == currentTrackPath) {
+            return preferred
+        }
         if let id = currentTrackId, let index = tracks.firstIndex(where: { $0.trackId == id }) {
             return index
         }

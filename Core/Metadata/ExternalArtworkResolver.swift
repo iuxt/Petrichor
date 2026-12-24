@@ -19,8 +19,13 @@ enum ExternalArtworkResolver {
     }
 
     static func sameStemArtworkURL(forAudioURL audioURL: URL, candidates: [URL]) -> URL? {
+        let supported = supportedCandidates(forAudioURL: audioURL, candidates: candidates)
+        let filename = normalizedToken(audioURL.lastPathComponent)
+        if let specific = preferredArtworkURL(from: supported.filter({ normalizedStem($0) == filename })) {
+            return specific
+        }
         let audioStem = normalizedStem(audioURL)
-        let sameNameCandidates = supportedCandidates(forAudioURL: audioURL, candidates: candidates)
+        let sameNameCandidates = supported
             .filter { normalizedStem($0) == audioStem }
         return preferredArtworkURL(from: sameNameCandidates)
     }

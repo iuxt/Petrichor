@@ -441,14 +441,30 @@ class LibraryManager: ObservableObject {
     // MARK: - Database Management
 
     func resetAllData() async throws {
-        // Use the existing resetDatabase method
-        try databaseManager.resetDatabase()
+        let database = databaseManager
+        try await Task.detached(priority: .userInitiated) {
+            try database.resetDatabase()
+        }.value
 
         // Ensure UI updates happen on main thread
         await MainActor.run {
+            pendingLibraryReload?.cancel()
+            folderLocationTask?.cancel()
+            searchUpdateTask?.cancel()
+            discoverLoadTask?.cancel()
+            releaseStaleSecurityScopes(keeping: [])
+            pinnedItems.removeAll()
+            pendingMergeRequest = nil
+            folderTrackCounts.removeAll()
+            cachedArtistEntities.removeAll()
+            cachedAlbumEntities.removeAll()
+            discoverTracks.removeAll()
+            searchResults.removeAll()
+            globalSearchText = ""
             // Clear in-memory data
             folders.removeAll()
             tracks.removeAll()
+            publishCounts(trackCount: 0, notify: true)
             refreshLibraryCategories()
             refreshEntities()
 

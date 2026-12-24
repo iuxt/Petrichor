@@ -51,6 +51,7 @@ struct RegularPlaylistEditorSheet: View {
 
     // Set once the user drags to reorder, so save only rewrites positions when needed.
     @State private var didReorder = false
+    @State private var isSaving = false
 
     // Add-songs search state.
     @State private var searchText = ""
@@ -125,10 +126,19 @@ struct RegularPlaylistEditorSheet: View {
                 saveTitle: saveButtonTitle,
                 canSave: canSave,
                 onCancel: { isPresented = false },
-                onSave: { save() }
+                onSave: {
+                    guard !isSaving else { return }
+                    isSaving = true
+                    Task {
+                        defer { isSaving = false }
+                        await save()
+                    }
+                }
             )
         }
         .frame(width: 640, height: 700)
+        .disabled(isSaving)
+        .interactiveDismissDisabled(isSaving)
         .onDisappear {
             searchTask?.cancel()
             filterTask?.cancel()
@@ -519,13 +529,13 @@ extension RegularPlaylistEditorSheet {
 
     // MARK: - Save
 
-    private func save() {
+    private func save() async {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else { return }
 
         if let editingPlaylist {
             if hasChanges || didReorder {
-                guard playlistManager.saveEditedTracks(playlistTracks, original: editingPlaylist) else { return }
+                guard await playlistManager.saveEditedTracks(playlistTracks, original: editingPlaylist) else { return }
                 if didReorder {
                     PlaylistSortManager.shared.setSortField(.custom, for: editingPlaylist.id)
                     NotificationCenter.default.post(
@@ -539,7 +549,7 @@ extension RegularPlaylistEditorSheet {
                 playlistManager.renamePlaylist(current, newName: trimmedName)
             }
         } else {
-            playlistManager.createRegularPlaylist(name: trimmedName, tracks: playlistTracks)
+            guard await playlistManager.createRegularPlaylist(name: trimmedName, tracks: playlistTracks) != nil else { return }
         }
         isPresented = false
     }

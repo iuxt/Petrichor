@@ -9372,6 +9372,23 @@
         }
       }
     },
+    "The audio file changed. Reopen the editor and try again.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The audio file changed. Reopen the editor and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频文件已更改，请重新打开歌曲属性后再试。"
+          }
+        }
+      }
+    },
     "The playlist file changed outside the app. Reload it before editing again.": {
       "extractionState": "manual",
       "localizations": {

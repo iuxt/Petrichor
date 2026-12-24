@@ -8,85 +8,22 @@ import Foundation
 import GRDB
 
 extension DatabaseManager {
-    func savePlaylistAsync(_ playlist: Playlist) async throws {
+    /// Commit rules and their one-time evaluation together. A missing candidate
+    /// (e.g. deleted during evaluation) rolls the entire replacement back.
+    func saveSmartPlaylist(_ playlist: Playlist, snapshot: [Track]) async throws {
         try await dbQueue.write { db in
-            // Save the playlist using GRDB's save method
             try playlist.save(db)
-            
-            // Get existing dateAdded values before deleting
-            let existingDateAdded: [Int64: Date] = try PlaylistTrack
-                .filter(PlaylistTrack.Columns.playlistId == playlist.id.uuidString)
-                .fetchAll(db)
-                .reduce(into: [:]) { dict, playlistTrack in
-                    dict[playlistTrack.trackId] = playlistTrack.dateAdded
-                }
-            
-            // Delete existing track associations
             try PlaylistTrack
                 .filter(PlaylistTrack.Columns.playlistId == playlist.id.uuidString)
                 .deleteAll(db)
-            
-            let deletedCount = db.changesCount
-            Logger.info("Deleted \(deletedCount) existing track associations")
-            
-            // Batch insert track associations for regular playlists
-            if playlist.type == .regular && !playlist.tracks.isEmpty {
-                Logger.info("Saving \(playlist.tracks.count) tracks for playlist '\(playlist.name)'")
-                
-                // Create all PlaylistTrack objects at once
-                let now = Date()
-                var seenTrackIds = Set<Int64>()
-                let playlistTracks = playlist.tracks.enumerated().compactMap { index, track -> PlaylistTrack? in
-                    guard let trackId = track.trackId else {
-                        Logger.warning("Track '\(track.title)' has no database ID, skipping")
-                        return nil
-                    }
-                    guard seenTrackIds.insert(trackId).inserted else {
-                        Logger.info("Skipping duplicate trackId \(trackId) in playlist '\(playlist.name)'")
-                        return nil
-                    }
-                    
-                    // Use existing dateAdded if available, otherwise stagger timestamps to preserve order
-                    let dateAdded = existingDateAdded[trackId] ?? now.addingTimeInterval(TimeInterval(index))
-                    
-                    return PlaylistTrack(
-                        playlistId: playlist.id.uuidString,
-                        trackId: trackId,
-                        position: index,
-                        dateAdded: dateAdded
-                    )
-                }
-                
-                // Batch insert all tracks at once
-                if !playlistTracks.isEmpty {
-                    try PlaylistTrack.insertMany(playlistTracks, db: db)
-                    Logger.info("Batch inserted \(playlistTracks.count) tracks to playlist")
-                }
-            }
-        }
-    }
-    
-    /// Persist a frozen snapshot of tracks for a smart playlist into `playlist_tracks`.
-    ///
-    /// `savePlaylistAsync` only writes track associations for regular playlists, so a
-    /// non-auto-updating ("frozen") smart playlist needs this explicit path to store the
-    /// one-time evaluation result. Once stored, the snapshot is loaded back exactly like a
-    /// regular playlist via `loadTracksForPlaylist`, and its count is picked up by the
-    /// generic `playlist_tracks` count query in `loadAllPlaylists`.
-    func saveSmartPlaylistSnapshot(playlistId: UUID, tracks: [Track]) async throws {
-        try await dbQueue.write { db in
-            // Replace any existing snapshot
-            try PlaylistTrack
-                .filter(PlaylistTrack.Columns.playlistId == playlistId.uuidString)
-                .deleteAll(db)
-
+            guard playlist.smartCriteria?.autoUpdate == false else { return }
             let now = Date()
             var seenTrackIds = Set<Int64>()
-            let playlistTracks = tracks.enumerated().compactMap { index, track -> PlaylistTrack? in
+            let playlistTracks = snapshot.enumerated().compactMap { index, track -> PlaylistTrack? in
                 guard let trackId = track.trackId else { return nil }
                 guard seenTrackIds.insert(trackId).inserted else { return nil }
                 return PlaylistTrack(
-                    playlistId: playlistId.uuidString,
+                    playlistId: playlist.id.uuidString,
                     trackId: trackId,
                     position: index,
                     // Stagger timestamps so the snapshot's evaluated order is preserved
@@ -362,7 +299,7 @@ extension DatabaseManager {
     // MARK: - Incremental Track Mutations
 
     /// Append tracks that aren't already present, preserving existing rows and their order.
-    /// Unlike savePlaylistAsync this never deletes existing associations, so it is safe to
+    /// Unlike a snapshot replacement this never deletes existing associations, so it is safe to
     /// call even when the in-memory track list is partially loaded. Returns how many were
     /// actually inserted.
     @discardableResult
@@ -418,7 +355,7 @@ extension DatabaseManager {
     }
 
     /// Set the explicit order of a playlist's tracks by updating positions only, in a single
-    /// write. Avoids the delete-all-then-reinsert-all cost of savePlaylistAsync and preserves
+    /// write. Avoids the delete-all-then-reinsert-all cost of snapshot replacement and preserves
     /// each row's dateAdded.
     func setPlaylistTrackOrder(playlistId: UUID, orderedTrackIds: [Int64]) async throws {
         try await dbQueue.write { db in

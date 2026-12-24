@@ -126,7 +126,11 @@ final class Library: ObservableObject {
 smart = 'Managers/Playlist/PMSmartPlaylists.swift'
 (out / 'Smart.swift').write_text('''import Foundation
 struct Track { let title: String }
-struct SmartPlaylistCriteria: Equatable { var autoUpdate = true; var title: String }
+struct SmartPlaylistCriteria: Equatable {
+ struct Rule: Equatable { let field: String }
+ var autoUpdate = true; var title: String; var sortBy: String?
+ var rules: [Rule] = []
+}
 struct Playlist {
  enum Kind { case smart }
  let id: UUID; var name: String; var type = Kind.smart
@@ -140,9 +144,13 @@ enum Logger { static func info(_ s: String) {}; static func error(_ s: String) {
  var frozen: [Track] = []
  var savedRules: [String] = []
  var snapshotWrites: [[String]] = []
- func savePlaylistAsync(_ playlist: Playlist) async throws { savedRules.append(playlist.smartCriteria!.title) }
- func saveSmartPlaylistSnapshot(playlistId: UUID, tracks: [Track]) async throws {
-  frozen = tracks; snapshotWrites.append(tracks.map(\\.title))
+ func loadAllPlaylists() -> [Playlist] { [] }
+ func getSmartPlaylistTrackCounts(_ lists: [Playlist]) async -> [UUID:Int] {
+  Dictionary(uniqueKeysWithValues: lists.map { ($0.id, 1) })
+ }
+ func saveSmartPlaylist(_ playlist: Playlist, snapshot: [Track]) async throws {
+  savedRules.append(playlist.smartCriteria!.title)
+  frozen = snapshot; snapshotWrites.append(snapshot.map(\\.title))
  }
  func getTracksForSmartPlaylist(_ playlist: Playlist) async throws -> [Track] {
   reads += 1
@@ -156,13 +164,22 @@ enum Logger { static func info(_ s: String) {}; static func error(_ s: String) {
  func finish(_ id: Int, _ title: String) { pending.removeValue(forKey: id)!.resume(returning: [Track(title: title)]) }
 }
 @MainActor final class LibraryManager { var databaseManager = DatabaseManager() }
+enum NotificationManager {
+ static let shared = Notifications()
+ struct Notifications {
+  enum Kind { case error }
+  func addMessage(_ kind: Kind, _ text: String) {}
+ }
+}
 @MainActor final class PlaylistManager {
  var filePlaylistLoadTask: Task<Void, Never>?
  var playlists: [Playlist] = []
+ var loadedSmartPlaylistIDs = Set<UUID>()
+ var currentPlaylist: Playlist?
  var smartPlaylistLoads: [UUID: (criteria: SmartPlaylistCriteria?, token: UUID)] = [:]
  var smartPlaylistPersistenceTasks: [UUID: (token: UUID, task: Task<Void, Never>)] = [:]
  var libraryManager: LibraryManager? = LibraryManager()
-''' + block('Managers/Playlist/PlaylistManager.swift', '    func tracksForPlayback(') + '\n' + block(smart, '    func loadSmartPlaylistTracks(') + '\n' + block(smart, '    private func isCurrentSmartPlaylist(') + '\n' + block(smart, '    private func scheduleSmartPlaylistPersistence(').replace('private ', '') + '\n' + block(smart, '    private func persistSmartPlaylist(') + '''
+''' + block('Managers/Playlist/PlaylistManager.swift', '    func tracksForPlayback(') + '\n' + block(smart, '    func loadSmartPlaylistTracks(') + '\n' + block(smart, '    private func isCurrentSmartPlaylist(') + '\n' + block(smart, '    private func scheduleSmartPlaylistPersistence(').replace('private ', '') + '\n' + block(smart, '    func updateSmartPlaylists(') + '\n' + block(smart, '    private func persistSmartPlaylist(') + '''
 }
 @main struct Main {
  @MainActor static func main() async throws {
@@ -249,6 +266,25 @@ enum Logger { static func info(_ s: String) {}; static func error(_ s: String) {
   coldDB.frozen = [Track(title: "First"), Track(title: "Second")]
   let snapshot = try await cold.tracksForPlayback(playlistID: frozenNew.id)
   precondition(snapshot.map(\\.title) == ["First", "Second"] && coldDB.reads == 1)
+  // A previously empty viewed list still needs materialization after the first match.
+  let live = PlaylistManager()
+  let liveDB = live.libraryManager!.databaseManager
+  var viewed = old
+  viewed.smartCriteria!.rules = [.init(field: "playCount")]
+  live.playlists = [viewed]
+  live.loadedSmartPlaylistIDs.insert(viewed.id)
+  live.updateSmartPlaylists(playbackChange: true)
+  for _ in 0..<100 where liveDB.reads == 0 { try await Task.sleep(nanoseconds: 1_000_000) }
+  precondition(liveDB.reads == 1)
+  liveDB.finish(1, "Now played")
+  for _ in 0..<100 where live.playlists[0].tracks.isEmpty { try await Task.sleep(nanoseconds: 1_000_000) }
+  precondition(live.playlists[0].tracks.first?.title == "Now played")
+  live.updateSmartPlaylists(playbackChange: true)
+  for _ in 0..<100 where liveDB.reads == 1 { try await Task.sleep(nanoseconds: 1_000_000) }
+  precondition(liveDB.reads == 2)
+  liveDB.pending.removeValue(forKey: 2)!.resume(returning: [])
+  for _ in 0..<100 where !live.playlists[0].tracks.isEmpty { try await Task.sleep(nanoseconds: 1_000_000) }
+  precondition(live.playlists[0].trackCount == 0 && live.playlists[0].tracks.isEmpty)
   print("Smart playlist stale results, duplicate loads, failure, deletion and frozen snapshots passed")
  }
 }

@@ -45,6 +45,15 @@ enum TrackMetadataEditableField: String, CaseIterable, Equatable, Sendable {
 struct TrackMetadataEditTarget: Hashable, Sendable {
     let trackID: Int64?
     let url: URL
+    var fileVersion: FileVersion?
+
+    struct FileVersion: Hashable, Sendable {
+        let device: Int32
+        let inode: UInt64
+        let size: Int64
+        let modifiedSeconds: Int
+        let modifiedNanos: Int
+    }
 
     var displayName: String {
         url.lastPathComponent

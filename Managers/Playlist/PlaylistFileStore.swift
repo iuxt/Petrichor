@@ -283,7 +283,8 @@ final class PlaylistFileStore {
     }
 
     private func uniqueFileURL(for name: String, in directory: URL, excluding currentURL: URL? = nil) -> URL {
-        let base = FilesystemUtils.sanitizeFilename(name)
+        let sanitized = FilesystemUtils.sanitizeFilename(name)
+        let base = sanitized.hasPrefix(".") ? "_" + sanitized : sanitized
         var candidate = directory.appendingPathComponent(base).appendingPathExtension("m3u")
         var suffix = 2
 

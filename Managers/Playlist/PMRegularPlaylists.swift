@@ -35,8 +35,8 @@ extension PlaylistManager {
     /// Create a new playlist with an optional set of tracks and navigate to it. Shared by
     /// both creation flows (the name-only dialog and the unified editor) so they stay in sync.
     @discardableResult
-    func createRegularPlaylist(name: String, tracks: [Track] = []) -> Playlist {
-        let newPlaylist = createPlaylist(name: name, tracks: tracks)
+    func createRegularPlaylist(name: String, tracks: [Track] = []) async -> Playlist? {
+        guard let newPlaylist = await createPlaylist(name: name, tracks: tracks) else { return nil }
 
         NotificationCenter.default.post(
             name: .navigateToPlaylists,
@@ -50,7 +50,8 @@ extension PlaylistManager {
     func createPlaylistFromModal() {
         guard !newPlaylistName.isEmpty else { return }
 
-        createRegularPlaylist(name: newPlaylistName, tracks: tracksToAddToNewPlaylist)
+        let name = newPlaylistName, tracks = tracksToAddToNewPlaylist
+        Task { await createRegularPlaylist(name: name, tracks: tracks) }
 
         // Reset modal state
         newPlaylistName = ""
@@ -59,17 +60,21 @@ extension PlaylistManager {
     }
 
     /// Create a new basic playlist backed by an M3U file in the first music folder.
-    func createPlaylist(name: String, tracks: [Track] = []) -> Playlist {
+    func createPlaylist(name: String, tracks: [Track] = []) async -> Playlist? {
+        await acquireFileAccess()
+        defer { releaseFileAccess() }
         guard let defaultFolder = libraryManager?.folders.first else {
             Task { @MainActor in
                 NotificationManager.shared.addMessage(.error, PlaylistFileStoreError.missingDefaultMusicFolder.localizedDescription)
             }
-            return Playlist(name: name, tracks: tracks)
+            return nil
         }
 
         do {
             invalidateFilePlaylistLoad()
-            let newPlaylist = try playlistFileStore.createPlaylist(named: name, tracks: tracks, in: defaultFolder)
+            let newPlaylist = try await Task.detached(priority: .userInitiated) { [playlistFileStore] in
+                try playlistFileStore.createPlaylist(named: name, tracks: tracks, in: defaultFolder)
+            }.value
             playlists.append(newPlaylist)
             playlists = sortPlaylists(
                 smart: playlists.filter { $0.type == .smart },
@@ -81,7 +86,7 @@ extension PlaylistManager {
             Task { @MainActor in
                 NotificationManager.shared.addMessage(.error, error.localizedDescription)
             }
-            return Playlist(name: name, tracks: tracks)
+            return nil
         }
     }
     
@@ -106,20 +111,24 @@ extension PlaylistManager {
             return
         }
 
-        do {
-            invalidateFilePlaylistLoad()
-            try playlistFileStore.delete(playlist)
-            playlists.removeAll { $0.id == playlist.id }
-            Task { await handlePlaylistDeletionForPinnedItems(playlist.id) }
-        } catch {
-            Logger.error("Failed to delete playlist file: \(error)")
-            Task { @MainActor in
+        Task {
+            await acquireFileAccess()
+            defer { releaseFileAccess() }
+            guard let current = playlists.first(where: { $0.id == playlist.id }) else { return }
+            do {
+                invalidateFilePlaylistLoad()
+                try await Task.detached(priority: .userInitiated) { [playlistFileStore] in
+                    try playlistFileStore.delete(current)
+                }.value
+                playlists.removeAll { $0.id == current.id }
+                await handlePlaylistDeletionForPinnedItems(current.id)
+            } catch {
                 NotificationManager.shared.addMessage(.error, error.localizedDescription)
+                reloadFileBackedPlaylists()
             }
-            reloadFileBackedPlaylists()
         }
     }
-    
+
     /// Rename a playlist
     func renamePlaylist(_ playlist: Playlist, newName: String) {
         guard playlist.isUserEditable else {
@@ -135,7 +144,7 @@ extension PlaylistManager {
             Task {
                 do {
                     try await database.updatePlaylistMetadata(updated)
-                    applyRenamedPlaylist(updated)
+                    applyUpdatedPlaylist(updated)
                     await libraryManager?.loadPinnedItems()
                 } catch {
                     NotificationManager.shared.addMessage(.error, error.localizedDescription)
@@ -144,28 +153,26 @@ extension PlaylistManager {
             return
         }
         
-        do {
-            invalidateFilePlaylistLoad()
-            let updatedPlaylist = try playlistFileStore.rename(playlist, to: newName)
-            applyRenamedPlaylist(updatedPlaylist)
-            Task {
-                do {
-                    try await libraryManager?.databaseManager.updatePinnedPlaylistName(updatedPlaylist)
-                    await libraryManager?.loadPinnedItems()
-                } catch {
-                    Logger.error("Failed to update pinned playlist name: \(error)")
-                }
-            }
-        } catch {
-            Logger.error("Failed to rename playlist file: \(error)")
-            Task { @MainActor in
+        Task {
+            await acquireFileAccess()
+            defer { releaseFileAccess() }
+            guard let current = playlists.first(where: { $0.id == playlist.id }) else { return }
+            do {
+                invalidateFilePlaylistLoad()
+                let updatedPlaylist = try await Task.detached(priority: .userInitiated) { [playlistFileStore] in
+                    try playlistFileStore.rename(current, to: newName)
+                }.value
+                applyUpdatedPlaylist(updatedPlaylist)
+                try await libraryManager?.databaseManager.updatePinnedPlaylistName(updatedPlaylist)
+                await libraryManager?.loadPinnedItems()
+            } catch {
                 NotificationManager.shared.addMessage(.error, error.localizedDescription)
+                reloadFileBackedPlaylists()
             }
-            reloadFileBackedPlaylists()
         }
     }
 
-    private func applyRenamedPlaylist(_ updated: Playlist) {
+    private func applyUpdatedPlaylist(_ updated: Playlist) {
         if let index = playlists.firstIndex(where: { $0.id == updated.id }) {
             playlists[index] = updated
         }
@@ -182,23 +189,26 @@ extension PlaylistManager {
 
     /// The sheet may stay open across a reload. Its rows belong to the original
     /// M3U snapshot; reject a concurrent edit before writing those rows back.
-    func saveEditedTracks(_ tracks: [Track], original: Playlist) -> Bool {
+    func saveEditedTracks(_ tracks: [Track], original: Playlist) async -> Bool {
+        await acquireFileAccess()
+        defer { releaseFileAccess() }
         guard let current = playlists.first(where: { $0.id == original.id }),
               let backing = current.fileBacking, let previous = original.fileBacking,
               backing.fileURL == previous.fileURL, backing.sourceContent == previous.sourceContent else {
             NotificationManager.shared.addMessage(.error, PlaylistFileStoreError.fileChanged.localizedDescription)
             return false
         }
-        return persistRegularPlaylistTracks(tracks, for: original)
+        return await persistRegularPlaylistTracks(tracks, for: original)
     }
 
     @discardableResult
-    private func persistRegularPlaylistTracks(_ tracks: [Track], for playlist: Playlist) -> Bool {
-        guard let index = playlists.firstIndex(where: { $0.id == playlist.id }) else { return false }
+    private func persistRegularPlaylistTracks(_ tracks: [Track], for playlist: Playlist) async -> Bool {
         do {
             invalidateFilePlaylistLoad()
-            let updated = try playlistFileStore.write(tracks: tracks, for: playlist)
-            playlists[index] = updated
+            let updated = try await Task.detached(priority: .userInitiated) { [playlistFileStore] in
+                try playlistFileStore.write(tracks: tracks, for: playlist)
+            }.value
+            applyUpdatedPlaylist(updated)
             return true
         } catch {
             Logger.error("Failed to write playlist file: \(error)")
@@ -210,6 +220,8 @@ extension PlaylistManager {
 
     /// Add multiple tracks to a playlist
     func addTracksToPlaylist(tracks: [Track], playlistID: UUID) async {
+        await acquireFileAccess()
+        defer { releaseFileAccess() }
         guard let playlist = playlists.first(where: { $0.id == playlistID && $0.type == .regular && $0.isContentEditable }) else {
             Logger.warning("Cannot add tracks to this playlist")
             return
@@ -227,11 +239,13 @@ extension PlaylistManager {
 
         guard !newTracks.isEmpty else { return }
 
-        persistRegularPlaylistTracks(playlist.tracks + newTracks, for: playlist)
+        await persistRegularPlaylistTracks(playlist.tracks + newTracks, for: playlist)
     }
     
     /// Remove multiple tracks from a playlist efficiently
     func removeTracksFromPlaylist(tracks: [Track], playlistID: UUID) async {
+        await acquireFileAccess()
+        defer { releaseFileAccess() }
         guard let playlist = playlists.first(where: { $0.id == playlistID && $0.type == .regular && $0.isContentEditable }) else {
             Logger.warning("Cannot remove tracks from this playlist")
             return
@@ -240,6 +254,6 @@ extension PlaylistManager {
         let rowsToRemove = Set(tracks.map(\.id))
         let remaining = playlist.tracks.filter { !rowsToRemove.contains($0.id) }
         guard remaining.count != playlist.tracks.count else { return }
-        persistRegularPlaylistTracks(remaining, for: playlist)
+        await persistRegularPlaylistTracks(remaining, for: playlist)
     }
 }

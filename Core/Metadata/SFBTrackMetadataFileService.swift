@@ -152,7 +152,7 @@ actor SFBTrackMetadataFileService {
 
         do {
             switch id3Container {
-            case .mpeg, .wave, .aiff, .trueAudio:
+            case .mpeg, .wave, .aiff, .trueAudio, .flac:
                 try ID3TrackMetadataWriter.write(patch, to: target.url)
             case .nativeMetadata:
                 try writeNonID3Metadata(target: target, patch: patch)
@@ -201,6 +201,8 @@ actor SFBTrackMetadataFileService {
             }
         }
 
+        var target = target
+        target.fileVersion = try fileVersion(at: target.url)
         let audioFile: AudioFile
         do {
             audioFile = try AudioFile(readingPropertiesAndMetadataFrom: target.url)
@@ -309,6 +311,13 @@ actor SFBTrackMetadataFileService {
         }
     }
 
+    private func fileVersion(at url: URL) throws -> TrackMetadataEditTarget.FileVersion {
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { throw CocoaError(.fileReadUnknown) }
+        return .init(device: info.st_dev, inode: info.st_ino, size: info.st_size,
+                     modifiedSeconds: info.st_mtimespec.tv_sec, modifiedNanos: info.st_mtimespec.tv_nsec)
+    }
+
     private func validateWritable(
         _ target: TrackMetadataEditTarget
     ) throws -> ID3TrackMetadataContainer {
@@ -328,6 +337,11 @@ actor SFBTrackMetadataFileService {
         }
         if format == "mp3", id3Container != .mpeg {
             throw TrackMetadataFileError.unsupportedFormat(format)
+        }
+        if let expected = target.fileVersion, try fileVersion(at: target.url) != expected {
+            throw TrackMetadataFileError.writeFailed(
+                String(appLocalized: "The audio file changed. Reopen the editor and try again.")
+            )
         }
         return id3Container
     }

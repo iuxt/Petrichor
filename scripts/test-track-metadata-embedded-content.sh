@@ -78,6 +78,14 @@ struct Harness {
                 patch.removeEmbeddedLyrics = !artworkFirst
                 patch.removeEmbeddedArtwork = artworkFirst
                 expect(!patch.isEmpty, "Content-only deletion must be a nonempty patch")
+                if source.pathExtension == "flac" {
+                    let same = try Data(contentsOf: url)
+                    try same.write(to: url, options: .atomic)
+                    do {
+                        _ = try await service.write(target: original.target, patch: patch)
+                        fatalError("Stale edit should fail after an atomic file replacement")
+                    } catch TrackMetadataFileError.writeFailed { }
+                }
                 let first = try await service.write(target: target, patch: patch)
                 expect(first.tags == original.tags, "Deleting content must preserve all editable tags")
                 if artworkFirst {

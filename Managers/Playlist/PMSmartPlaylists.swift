@@ -50,6 +50,7 @@ extension PlaylistManager {
         let persistence = scheduleSmartPlaylistPersistence(newPlaylist, criteria: criteria)
         Task {
             await persistence.value
+            guard self.isCurrentSmartPlaylist(newPlaylist) else { return }
             await MainActor.run {
                 NotificationCenter.default.post(
                     name: .navigateToPlaylists,
@@ -115,19 +116,24 @@ extension PlaylistManager {
     private func persistSmartPlaylist(_ playlist: Playlist, criteria: SmartPlaylistCriteria) async {
         guard let dbManager = libraryManager?.databaseManager else { return }
         do {
-            // Saves the record and clears any existing track associations (e.g. a stale
-            // snapshot when switching a playlist from frozen back to auto-updating).
-            try await dbManager.savePlaylistAsync(playlist)
-
-            if !criteria.autoUpdate {
-                let evaluated = try await dbManager.getTracksForSmartPlaylist(playlist)
-                guard isCurrentSmartPlaylist(playlist) else { return }
-                try await dbManager.saveSmartPlaylistSnapshot(playlistId: playlist.id, tracks: evaluated)
-            }
+            let snapshot = criteria.autoUpdate ? [] : try await dbManager.getTracksForSmartPlaylist(playlist)
+            guard !Task.isCancelled, isCurrentSmartPlaylist(playlist) else { return }
+            try await dbManager.saveSmartPlaylist(playlist, snapshot: snapshot)
 
             // Load contents into memory (criteria for auto, snapshot for frozen).
             await loadSmartPlaylistTracks(playlist, forceReload: true)
         } catch {
+            guard !Task.isCancelled, isCurrentSmartPlaylist(playlist) else { return }
+            // Undo the optimistic editor state without disturbing other pending edits.
+            if let index = playlists.firstIndex(where: { $0.id == playlist.id }) {
+                if let previous = dbManager.loadAllPlaylists().first(where: { $0.id == playlist.id }) {
+                    playlists[index] = previous
+                    await loadSmartPlaylistTracks(previous, forceReload: true)
+                } else {
+                    playlists.remove(at: index)
+                }
+            }
+            NotificationManager.shared.addMessage(.error, error.localizedDescription)
             Logger.error("Failed to persist smart playlist '\(playlist.name)': \(error)")
         }
     }
@@ -164,6 +170,8 @@ extension PlaylistManager {
               let index = playlists.firstIndex(where: { $0.id == playlist.id }) else { return }
         playlists[index].tracks = tracks
         playlists[index].trackCount = tracks.count
+        loadedSmartPlaylistIDs.insert(playlist.id)
+        if currentPlaylist?.id == playlist.id { currentPlaylist = playlists[index] }
         Logger.info("Loaded \(tracks.count) tracks for smart playlist '\(playlist.name)'")
     }
 
@@ -183,17 +191,22 @@ extension PlaylistManager {
     ///   refresh so an open detail view stays current.
     /// - "Cold" playlists only get a cheap count update; their tracks reload lazily when next
     ///   viewed via `loadSmartPlaylistTracks`.
-    func updateSmartPlaylists() {
+    func updateSmartPlaylists(playbackChange: Bool = false) {
         guard let dbManager = libraryManager?.databaseManager else { return }
 
-        let autoSmart = playlists.filter { $0.type == .smart && ($0.smartCriteria?.autoUpdate ?? true) }
+        let playbackFields: Set<String> = ["playCount", "lastPlayedDate"]
+        let autoSmart = playlists.filter { playlist in
+            guard playlist.type == .smart, let criteria = playlist.smartCriteria, criteria.autoUpdate else { return false }
+            return !playbackChange || playbackFields.contains(criteria.sortBy ?? "")
+                || criteria.rules.contains { playbackFields.contains($0.field) }
+        }
         guard !autoSmart.isEmpty else { return }
 
         // Cold playlists (not currently loaded) only need a cheap count; hot playlists
         // (already viewed this session) get a full in-place refresh so an open detail
         // view stays current. Frozen playlists are excluded entirely above.
-        let cold = autoSmart.filter { $0.tracks.isEmpty }
-        let hot = autoSmart.filter { !$0.tracks.isEmpty }
+        let cold = autoSmart.filter { $0.tracks.isEmpty && !loadedSmartPlaylistIDs.contains($0.id) && smartPlaylistLoads[$0.id] == nil }
+        let hot = autoSmart.filter { !$0.tracks.isEmpty || loadedSmartPlaylistIDs.contains($0.id) || smartPlaylistLoads[$0.id] != nil }
 
         Logger.info("Refreshing smart playlists after library change (\(cold.count) cold, \(hot.count) hot)")
 

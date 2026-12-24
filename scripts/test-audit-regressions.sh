@@ -46,6 +46,12 @@ import Foundation
  isMuted: false, shuffleEnabled: false, repeatMode: .off)
  precondition(state.restoredQueueIndex(in: Array(tracks.dropFirst())) == 0)
  precondition(state.restoredQueueIndex(in: []) == -1)
+ let repeated = [tracks[0], tracks[1], tracks[0], tracks[2]]
+ let second = PlaybackState(currentTrack: tracks[0], playbackPosition: 12, queue: repeated,
+ currentQueueIndex: 2, queueSource: .library, sourceIdentifier: nil, volume: 1,
+ isMuted: false, shuffleEnabled: false, repeatMode: .off)
+ precondition(second.restoredQueueIndex(in: repeated) == 2)
+ precondition(second.restoredQueueIndex(in: [tracks[0], tracks[0], tracks[2]], originalIndices: [0, 2, 3]) == 1)
  print("Queue and playback restoration regressions passed")
  }
 }
@@ -138,6 +144,10 @@ import Foundation
  _ = try store.write(tracks: [other, legacy.tracks[0]], for: reordered)
  let afterRemoval = try pathsOnDisk()
  precondition(afterRemoval == ["../offline-intro", "../other.mp3", "../offline-middle", "../offline-end", "../known.mp3"])
+ let dot = try store.createPlaylist(named: ".Favorites", tracks: [song], in: Folder(url: root))
+ let visible = try store.rename(dot, to: ".Songs")
+ let refreshed = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
+ precondition(refreshed.playlists.contains { $0.id == visible.id && !$0.name.hasPrefix(".") })
  print("M3U identity, duplicate occurrences, offline order, and stale-write regressions passed")
  }
 }
@@ -272,7 +282,7 @@ def method(path, signature):
     return source[start:end]
 routes = 'Managers/Playlist/PMRegularPlaylists.swift'
 manager = 'Managers/Playlist/PlaylistManager.swift'
-methods = '\n'.join(method(routes, name) for name in ['func deletePlaylist(', 'func renamePlaylist(', 'private func applyRenamedPlaylist('])
+methods = '\n'.join(method(routes, name) for name in ['func deletePlaylist(', 'func renamePlaylist(', 'private func applyUpdatedPlaylist('])
 methods += '\n' + '\n'.join(method(manager, name) for name in ['func sortPlaylists(', 'func reorderPlaylists('])
 methods = methods.replace('UserDefaults.standard', 'defaults')
 (out / 'Routing.swift').write_text('''import Foundation
@@ -288,7 +298,7 @@ struct Playlist { var id = UUID(); var name: String; var type: Kind; var isUserE
  let databaseManager = DatabaseManager()
  func loadPinnedItems() async { }
 }
-@MainActor final class FileStore {
+final class FileStore {
  var deletions = 0; var renames = 0
  func delete(_ playlist: Playlist) throws { deletions += 1 }
  func rename(_ playlist: Playlist, to name: String) throws -> Playlist {
@@ -310,6 +320,8 @@ enum Logger { static func error(_ value: String) { fatalError(value) }; static f
  func handlePlaylistDeletionForPinnedItems(_ id: UUID) async { }
  func reloadFileBackedPlaylists() { }
  func invalidateFilePlaylistLoad() { }
+ func acquireFileAccess() async {}
+ func releaseFileAccess() {}
 ''' + methods + '''
 }
 @main struct Main {
@@ -332,8 +344,11 @@ enum Logger { static func error(_ value: String) { fatalError(value) }; static f
  precondition(manager.libraryManager!.databaseManager.deleted == smart.id && manager.playlistFileStore.deletions == 0)
  manager.currentPlaylist = regular
  manager.renamePlaylist(regular, newName: "Renamed regular")
+ for _ in 0..<100 where manager.currentPlaylist?.name != "Renamed regular" { try await Task.sleep(nanoseconds: 10_000_000) }
  precondition(manager.currentPlaylist?.id == regular.id && manager.currentPlaylist?.name == "Renamed regular")
- manager.deletePlaylist(regular); precondition(manager.playlistFileStore.deletions == 1)
+ manager.deletePlaylist(regular)
+ for _ in 0..<100 where manager.playlists.contains(where: { $0.id == regular.id }) { try await Task.sleep(nanoseconds: 10_000_000) }
+ precondition(manager.playlistFileStore.deletions == 1)
  manager.deletePlaylist(system); precondition(manager.playlistFileStore.deletions == 1)
  manager.reorderPlaylists([system, regular, smart])
  let relaunched = PlaylistManager(defaults)
@@ -345,3 +360,24 @@ enum Logger { static func error(_ value: String) { fatalError(value) }; static f
 PYTHON
 swiftc -parse-as-library "$test_dir/Routing.swift" -o "$test_dir/routing-test"
 "$test_dir/routing-test"
+
+# Exercise sort preferences in an isolated defaults domain.
+cat > "$test_dir/sort.swift" <<'SWIFT'
+import SwiftUI
+enum TrackSortField: String { case title, dateAdded }
+let suite = "Petrichor.PlaylistSortTest." + UUID().uuidString
+let testDefaults = UserDefaults(suiteName: suite)!
+defer { testDefaults.removePersistentDomain(forName: suite) }
+SWIFT
+sed -e 's/UserDefaults.standard/testDefaults/g' -e '/@AppStorage/s/")/", store: testDefaults)/' \
+    Managers/PlaylistSortManager.swift >> "$test_dir/sort.swift"
+cat >> "$test_dir/sort.swift" <<'SWIFT'
+let playlist = UUID(), initial = PlaylistSortManager()
+initial.setSortField(.title, for: playlist)
+initial.setSortAscending(false, for: playlist)
+for _ in 0..<2 {
+    let reloaded = PlaylistSortManager()
+    precondition(reloaded.getSortField(for: playlist) == .title && !reloaded.getSortAscending(for: playlist))
+}
+SWIFT
+swift "$test_dir/sort.swift"
