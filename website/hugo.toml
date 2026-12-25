@@ -10,7 +10,7 @@ description = 'Rabbit 是一款原生 macOS 本地音乐播放器。离线资料
 repository = 'https://github.com/iuxt/Rabbit'
 download = 'https://github.com/iuxt/Rabbit/releases/latest'
 # Synchronized from VERSION by scripts/version.py.
-version = '3.0.0'
+version = '3.0.1'
 requirements = 'macOS 15+ · Apple Silicon 与 Intel'
 
 [module]

@@ -96,7 +96,7 @@ enum About {
     static let appWiki = "https://github.com/iuxt/Rabbit/wiki"
     static let sponsor = "https://github.com/sponsors/iuxt"
     // Synchronized from VERSION by scripts/version.py.
-    static let appVersion = "3.0.0"
+    static let appVersion = "3.0.1"
     static let appBuild = "152"
     static let knownArtistsSampleFile = "known_artists_YYYYMMDD.txt"
 }
