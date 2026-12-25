@@ -6,7 +6,7 @@ Move artwork image storage out of SQLite while preserving album and track artwor
 
 ## Current State
 
-Petrichor stores compressed artwork blobs in SQLite:
+Rabbit stores compressed artwork blobs in SQLite:
 
 - `albums.artwork_data` for album artwork.
 - `artists.artwork_data` for artist artwork.
@@ -29,7 +29,7 @@ Use a bounded file cache for resolved artwork thumbnails:
 
 1. Resolve artwork from source files on demand.
 2. Compress the artwork to the app's display/cache format.
-3. Store the compressed image in `Application Support/org.Petrichor/ArtworkCache/`.
+3. Store the compressed image in `Application Support/Rabbit/ArtworkCache/`.
 4. Track cache freshness through deterministic keys derived from source identity and source file metadata.
 5. Enforce a maximum cache size with least-recently-used cleanup.
 

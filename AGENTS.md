@@ -4,13 +4,13 @@
 
 ## 项目概览
 
-Petrichor 是一个原生 macOS 离线音乐播放器，使用 Swift、SwiftUI 和 AppKit 构建。它会扫描用户选择的音乐文件夹，读取音频元数据，通过 GRDB 将资料库数据存入 SQLite，并通过 AVFoundation 及第三方解码后端播放音频。
+Rabbit 是一个原生 macOS 离线音乐播放器，使用 Swift、SwiftUI 和 AppKit 构建。它会扫描用户选择的音乐文件夹，读取音频元数据，通过 GRDB 将资料库数据存入 SQLite，并通过 AVFoundation 及第三方解码后端播放音频。
 
 应用运行在沙盒中，除明确的用户可见操作外，不应修改用户的音频文件或文件夹结构。允许的明确行为包括写入播放列表文件、保存歌曲属性、按用户选择下载同名 `.lrc` / `.ttml` 歌词和旁车封面、读取已有歌词旁车文件，或将文件移到废纸篓。
 
 ## 仓库结构
 
-- `PetrichorApp.swift` - 应用入口和顶层应用装配。
+- `RabbitApp.swift` - 应用入口和顶层应用装配。
 - `Application/` - app delegate、coordinator 和窗口级行为。
 - `Views/` - SwiftUI 视图和少量 AppKit 集成视图。
 - `Views/Components/` - 可复用 UI 组件。
@@ -33,7 +33,7 @@ Petrichor 是一个原生 macOS 离线音乐播放器，使用 Swift、SwiftUI �
 构建应用：
 
 ```sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 运行仓库中的所有 shell 检查：
@@ -59,7 +59,7 @@ scripts/test-localization-format-specifiers.sh
 
 使用 `./build.sh --no-install` 仅验证本地构建。使用 `./build.sh --dmg` 生成本机架构的未签名 DMG 和 SHA256 校验文件到 `build/installers/`。GitHub Actions 使用 `./build.sh --dmg --universal` 生成通用版 Release 安装包。仅在用户明确要求时手动创建 Release DMG。
 
-`--signed` 启用签名和公证，需要配置 `PETRICHOR_TEAM_ID`、`PETRICHOR_DEVELOPER_ID` 和公证凭据。
+`--signed` 启用签名和公证，需要配置 `RABBIT_TEAM_ID`、`RABBIT_DEVELOPER_ID` 和公证凭据。
 
 ## 开发指南
 

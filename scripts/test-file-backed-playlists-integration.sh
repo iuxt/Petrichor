@@ -51,7 +51,7 @@ if ! rg -n "TrackTrashFallback|moveItemToLocalTrashFallback" Managers/Playlist/P
     exit 1
 fi
 
-if rg -n "Import Playlists|Export Playlists|importPlaylistsMenuItem|exportPlaylistsMenuItem|showingExportPlaylistSheet|ExportPlaylistsSheet|\\.importPlaylists|\\.exportPlaylists" PetrichorApp.swift Views Managers/Playlist >/dev/null; then
+if rg -n "Import Playlists|Export Playlists|importPlaylistsMenuItem|exportPlaylistsMenuItem|showingExportPlaylistSheet|ExportPlaylistsSheet|\\.importPlaylists|\\.exportPlaylists" RabbitApp.swift Views Managers/Playlist >/dev/null; then
     printf 'Import/export playlist UI or notifications are still present.\n' >&2
     exit 1
 fi

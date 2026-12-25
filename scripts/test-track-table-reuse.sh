@@ -186,7 +186,7 @@ struct ColumnPreferencesTest: View {
         let tracks = (0..<4000).map { Track(id: $0, url: root.appendingPathComponent("\($0).mp3")) }
         window = NSWindow(contentRect: NSRect(x: 150, y: 120, width: 1000, height: 700),
             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        window.title = "Petrichor 4000-row scroll check"
+        window.title = "Rabbit 4000-row scroll check"
         window.contentView = NSHostingView(rootView: ScrollTest(tracks: tracks))
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -312,7 +312,7 @@ struct ColumnPreferencesTest: View {
             print("Native metadata refresh regression passed")
             heartbeat?.invalidate()
             // Use the production toolbar and table together, with an isolated preference domain.
-            let suite = "Petrichor-column-test-\(UUID().uuidString)"
+            let suite = "Rabbit-column-test-\(UUID().uuidString)"
             let defaults = UserDefaults(suiteName: suite)!
             defer { defaults.removePersistentDomain(forName: suite) }
             window.contentView = NSHostingView(rootView: ColumnPreferencesTest(tracks: tracks.prefix(2).reversed())
@@ -427,7 +427,7 @@ struct ColumnPreferencesTest: View {
 SWIFT
 # Redirect the shared disk cache to this disposable test directory.
 sed 's/static let shared = ArtworkFileCache()/static let shared = ArtworkFileCache(rootURL: URL(fileURLWithPath: CommandLine.arguments[1]).deletingLastPathComponent())/' Core/Artwork/ArtworkFileCache.swift > "$test_dir/ArtworkFileCache.swift"
-swiftc -O -D NEW_CACHE -parse-as-library "$test_dir/Stubs.swift" "$test_dir/UI.swift" "$test_dir/ArtworkFileCache.swift" \
+swiftc -O -D NEW_CACHE -parse-as-library "$test_dir/Stubs.swift" "$test_dir/UI.swift" Utilities/AppDataPaths.swift "$test_dir/ArtworkFileCache.swift" \
     Core/Artwork/{ArtworkRequest,ArtworkLoadLimiter,ArtworkResolver,TrackThumbnailCache}.swift \
     Core/Metadata/ExternalArtworkResolver.swift Utilities/ImageUtils.swift Views/Components/Artwork/ThumbnailImageView.swift \
     Views/Components/TrackViews/{NativeTrackTable,TrackTableOptionsDropdown,TrackTableView}.swift \

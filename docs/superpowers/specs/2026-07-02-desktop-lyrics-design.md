@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a desktop lyrics feature for Petrichor on macOS. Users can enable it from Settings, choose the lyrics font family and size, lock it into click-through mode, and move it to a position that persists across app launches.
+Add a desktop lyrics feature for Rabbit on macOS. Users can enable it from Settings, choose the lyrics font family and size, lock it into click-through mode, and move it to a position that persists across app launches.
 
 ## Scope
 
@@ -72,7 +72,7 @@ The desktop lyrics window is:
 
 When `desktopLyricsClickThrough` is enabled, the manager sets the window to ignore mouse events. When disabled, the SwiftUI view provides a drag surface that lets users move the window. Moving the window saves its global frame.
 
-The manager persists the frame under `PetrichorDesktopLyricsWindowFrame`. On restore, a saved frame is used only if it intersects a currently connected screen. Otherwise, the window is centered.
+The manager persists the frame under `RabbitDesktopLyricsWindowFrame`. On restore, a saved frame is used only if it intersects a currently connected screen. Otherwise, the window is centered.
 
 ## Lyrics Data Flow
 

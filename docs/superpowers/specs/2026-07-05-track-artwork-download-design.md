@@ -3,7 +3,7 @@
 ## Goal
 
 Add an opt-in automatic track artwork downloader that behaves like online lyrics:
-Petrichor first uses local artwork sources, and only downloads artwork when no
+Rabbit first uses local artwork sources, and only downloads artwork when no
 local artwork is available. Downloaded artwork is saved as a sidecar image beside
 the audio file and is then resolved through the existing artwork cache.
 
@@ -218,7 +218,7 @@ Run the narrow checks that cover affected behavior:
 When feasible, also run:
 
 ```sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 ## Rollout

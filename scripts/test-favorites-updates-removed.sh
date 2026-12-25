@@ -10,7 +10,7 @@ run_favorite_checks() {
         Models
         Views
         Utilities
-        PetrichorApp.swift
+        RabbitApp.swift
     )
 
     local favorite_pattern='isFavorite|toggleFavorite|trackFavoriteStatusChanged|Add to Favorites|Remove from Favorites|ToggleFavoriteIntent|FavoriteButton|loveSyncEnabled|trackLoveStatusChanged|setLoveStatus|DefaultPlaylists\.favorites|sortableIsFavorite'
@@ -25,12 +25,12 @@ run_favorite_checks() {
         exit 1
     fi
 
-    if rg -n '"(Add to Favorites|Remove from Favorites|Favorites|Favorite|Is Favorite|No Favorite Songs|Sync favorites as Loved tracks|Toggle Favorite for Current Track|Tracks you favorite in Petrichor will be loved on Last\.fm|Favorites or unfavorites the current track in Petrichor\.|Mark songs as favorites to see them here)"' Resources/Localizable.xcstrings >/dev/null; then
+    if rg -n '"(Add to Favorites|Remove from Favorites|Favorites|Favorite|Is Favorite|No Favorite Songs|Sync favorites as Loved tracks|Toggle Favorite for Current Track|Tracks you favorite in Rabbit will be loved on Last\.fm|Favorites or unfavorites the current track in Rabbit\.|Mark songs as favorites to see them here)"' Resources/Localizable.xcstrings >/dev/null; then
         printf 'Favorite localization keys remain.\n' >&2
         exit 1
     fi
 
-    if rg -n 'BOOLEAN is_favorite|DefaultPlaylists\.favorites|field: "isFavorite"' README.md Views Models Managers Utilities PetrichorApp.swift \
+    if rg -n 'BOOLEAN is_favorite|DefaultPlaylists\.favorites|field: "isFavorite"' README.md Views Models Managers Utilities RabbitApp.swift \
         -g '!Managers/Database/DatabaseMigration.swift' >/dev/null; then
         printf 'Favorite docs, previews, or runtime references remain.\n' >&2
         exit 1
@@ -41,10 +41,10 @@ run_update_checks() {
     local update_pattern='Sparkle|SPUUpdater|SPUStandardUpdaterController|SPUUpdaterDelegate|updaterController|checkForUpdates|Check for Updates|automaticUpdatesEnabled|SUPublicEDKey|SUFeedURL|SUEnableAutomaticChecks|SUEnableInstallerLauncherService|sparkle-project|"identity" : "sparkle"'
 
     if rg -n "$update_pattern" \
-        Application Views Utilities PetrichorApp.swift Configuration/Info.plist Petrichor.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings .github/workflows/ci.yml >/dev/null; then
+        Application Views Utilities RabbitApp.swift Configuration/Info.plist Rabbit.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings .github/workflows/ci.yml >/dev/null; then
         printf 'Update-checking hooks or docs remain.\n' >&2
         rg -n "$update_pattern" \
-            Application Views Utilities PetrichorApp.swift Configuration/Info.plist Petrichor.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings .github/workflows/ci.yml >&2
+            Application Views Utilities RabbitApp.swift Configuration/Info.plist Rabbit.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings .github/workflows/ci.yml >&2
         exit 1
     fi
 }

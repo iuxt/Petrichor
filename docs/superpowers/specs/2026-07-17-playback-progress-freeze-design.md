@@ -8,9 +8,9 @@
 
 ## Root Cause
 
-Petrichor 的 `PlaybackManager` 通过主队列定时器读取 `PlaybackEngine.currentPlaybackProgress`，再把结果发布到共享的 `PlaybackProgressState`。进度条和各歌词视图都依赖这个共享时间，因此它们会同时冻结。
+Rabbit 的 `PlaybackManager` 通过主队列定时器读取 `PlaybackEngine.currentPlaybackProgress`，再把结果发布到共享的 `PlaybackProgressState`。进度条和各歌词视图都依赖这个共享时间，因此它们会同时冻结。
 
-现代媒体引擎当前固定在 CrescendoKit 1.0.0。手动替换正在播放的曲目时，Crescendo 偶发保持正常声音和 `.playing` 状态，但其 `currentTime` 查询暂时返回 0。暂停操作会建立稳定的内部时间锚点，此后查询立即返回真实位置。Petrichor 目前把每个引擎样本都直接视为权威值，也没有在“明确正在播放但引擎时间不增长”时提供显示时间回退，因此引擎的冻结值会直接冻结进度条和歌词。
+现代媒体引擎当前固定在 CrescendoKit 1.0.0。手动替换正在播放的曲目时，Crescendo 偶发保持正常声音和 `.playing` 状态，但其 `currentTime` 查询暂时返回 0。暂停操作会建立稳定的内部时间锚点，此后查询立即返回真实位置。Rabbit 目前把每个引擎样本都直接视为权威值，也没有在“明确正在播放但引擎时间不增长”时提供显示时间回退，因此引擎的冻结值会直接冻结进度条和歌词。
 
 现有的 `shouldPublishProgressSample` 防护解决的是经典 SFBAudioEngine 状态回调滞后问题：即使后端状态暂时不是 `.playing`，只要引擎时间在增长，仍发布进度。它不能处理本次相反的情况——播放状态正确，但引擎时间本身不增长。
 
@@ -19,7 +19,7 @@ Petrichor 的 `PlaybackManager` 通过主队列定时器读取 `PlaybackEngine.c
 采用两层修复：
 
 1. 将 CrescendoKit 从 1.0.0 升级到 1.1.1，取得上游针对播放位置和暂停启动路径的修复。
-2. 在 Petrichor 的进度采样边界增加受限的单调时钟回退，使 UI 不再完全依赖单次引擎时间查询。
+2. 在 Rabbit 的进度采样边界增加受限的单调时钟回退，使 UI 不再完全依赖单次引擎时间查询。
 
 只升级依赖无法用仓库内的自动化测试稳定复现并锁定这次偶发问题。只增加应用层回退则会继续保留旧版引擎中已经修复的播放时间问题。两层处理既更新根因所在的引擎实现，也让应用面对暂时无效的时间样本时保持可用。
 
@@ -48,7 +48,7 @@ Petrichor 的 `PlaybackManager` 通过主队列定时器读取 `PlaybackEngine.c
 
 - 主播放器、迷你播放器和沉浸视图的进度
 - 主歌词、迷你播放器歌词、沉浸歌词和桌面歌词
-- Petrichor 维护的系统 Now Playing 时间
+- Rabbit 维护的系统 Now Playing 时间
 
 它不执行 seek，不改变播放队列，不改变引擎状态，也不作为曲目结束判定依据。
 
@@ -76,7 +76,7 @@ Petrichor 的 `PlaybackManager` 通过主队列定时器读取 `PlaybackEngine.c
 
 ## Dependency Update
 
-将 `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` 中的 CrescendoKit pin 从 1.0.0 更新到 1.1.1。项目声明已经使用兼容的 `upToNextMajorVersion` 规则，不需要修改 Xcode project 元数据。
+将 `Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` 中的 CrescendoKit pin 从 1.0.0 更新到 1.1.1。项目声明已经使用兼容的 `upToNextMajorVersion` 规则，不需要修改 Xcode project 元数据。
 
 升级后检查 Crescendo、CFFmpeg 和 CTagLib 三个二进制依赖均由 SwiftPM 解析到 1.1.1 发布所声明的校验产物。
 

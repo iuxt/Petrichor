@@ -2,7 +2,7 @@
 
 ## Goal
 
-Remove Petrichor's runtime online music-service features completely:
+Remove Rabbit's runtime online music-service features completely:
 
 - Last.fm authentication, scrobbling, and avatar fetching.
 - Online lyrics lookup through LRCLIB.
@@ -63,7 +63,7 @@ external URLs.
 
 ## Runtime Behavior After Removal
 
-Petrichor remains a local offline music player.
+Rabbit remains a local offline music player.
 
 Lyrics resolve in this order:
 
@@ -110,7 +110,7 @@ Remove their runtime call sites:
   the tab has no remaining offline controls.
 - `URLSchemeHandler` no longer handles `lastfm-callback`. Because the current
   callback scheme exists for Last.fm authentication, remove the handler if it has
-  no remaining cases and remove the `petrichor` callback registration from
+  no remaining cases and remove the `rabbit` callback registration from
   `Configuration/Info.plist`.
 
 Keep these local/offline capabilities:
@@ -163,7 +163,7 @@ feature still uses them.
 The removal must not delete user files or change user music folders.
 
 Do not delete existing downloaded `.lrc` files, same-stem artwork sidecars, or
-`artist images` folders. Those files are now simply local assets that Petrichor
+`artist images` folders. Those files are now simply local assets that Rabbit
 may continue to read.
 
 After removal, the app should not send listening history, track metadata, album
@@ -237,7 +237,7 @@ Run the new or updated online-service removal guard.
 When feasible, run:
 
 ```sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Manual QA after implementation:

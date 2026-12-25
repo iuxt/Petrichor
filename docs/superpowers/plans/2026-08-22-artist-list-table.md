@@ -372,7 +372,7 @@ struct ArtistTableView: View {
 
 - [ ] **Step 3: Build to verify it compiles (component is not yet wired into any screen)**
 
-Run: `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -3`
+Run: `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -3`
 Expected: `** BUILD SUCCEEDED **` with no new warnings referencing `EntityTableView.swift`
 
 - [ ] **Step 4: Commit**
@@ -551,7 +551,7 @@ Keep `entitySortAscending` and `sortAlbumEntities()` — the albums page still u
 
 - [ ] **Step 5: Build to verify it compiles**
 
-Run: `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -3`
+Run: `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build CODE_SIGNING_ALLOWED=NO 2>&1 | tail -3`
 Expected: `** BUILD SUCCEEDED **` with no new warnings referencing `HomeView.swift`
 
 - [ ] **Step 6: Commit**

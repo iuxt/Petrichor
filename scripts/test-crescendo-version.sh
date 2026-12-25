@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 resolved = json.loads(
-    Path("Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text()
+    Path("Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text()
 )
 pin = next((pin for pin in resolved["pins"] if pin["identity"] == "crescendokit"), None)
 if pin is None:

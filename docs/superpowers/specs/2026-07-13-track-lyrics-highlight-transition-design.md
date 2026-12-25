@@ -35,4 +35,4 @@
 2. 应用最小修复后重新运行定向检查，确认通过。
 3. 运行 `Scripts/test-desktop-lyrics-line-selection.sh`，确认歌词行选择行为不变。
 4. 运行仓库全部 `Scripts/test-*.sh` 检查。
-5. 使用 Debug 配置构建 `Petrichor`，确认 SwiftUI 修改可编译。
+5. 使用 Debug 配置构建 `Rabbit`，确认 SwiftUI 修改可编译。

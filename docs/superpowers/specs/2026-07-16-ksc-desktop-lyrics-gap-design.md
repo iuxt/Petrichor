@@ -52,4 +52,4 @@ provider 根据已加载歌词的 `isKaraoke` 标志传入策略。不会修改 
 - `Scripts/test-desktop-lyrics-line-selection.sh`
 - `Scripts/test-karaoke-timing.sh`
 - `Scripts/test-karaoke-lyrics-rendering.sh`
-- `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build`
+- `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build`

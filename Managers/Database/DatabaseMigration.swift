@@ -1,7 +1,7 @@
 //
 // DatabaseMigration.swift
 //
-// Database migration entry point for Petrichor using GRDB's migration system.
+// Database migration entry point for Rabbit using GRDB's migration system.
 //
 // The schema is fully defined in `DatabaseManager.setupDatabaseSchema` (DMSetup.swift)
 // and represents the latest baseline. The single `v1_initial_schema` migration either
@@ -95,7 +95,7 @@ enum DatabaseMigrator {
             guard try !db.columns(in: "tracks").contains(where: { $0.name == "duplicate_key" }) else { return }
             try db.alter(table: "tracks") { t in t.add(column: "duplicate_key", .text) }
             try db.execute(sql: """
-                UPDATE tracks SET duplicate_key = petrichor_duplicate_key(title, artist, album, year, duration);
+                UPDATE tracks SET duplicate_key = rabbit_duplicate_key(title, artist, album, year, duration);
                 INSERT OR IGNORE INTO background_migrations(identifier)
                     SELECT 'v21_repair_hidden_copies'
                     WHERE EXISTS (SELECT 1 FROM tracks WHERE is_duplicate = 1 AND primary_track_id IS NULL);

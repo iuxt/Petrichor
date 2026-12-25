@@ -50,7 +50,7 @@ enum LyricsTimingAdjuster {
             guard let encoded = adjusted.data(using: decoded.encoding) else { throw Failure.unsupportedEncoding }
             let output = decoded.prefix + encoded
             let directory = fileURL.deletingLastPathComponent()
-            let temporary = directory.appendingPathComponent(".petrichor-lyrics-timing-\(UUID().uuidString).tmp")
+            let temporary = directory.appendingPathComponent(".rabbit-lyrics-timing-\(UUID().uuidString).tmp")
             defer { try? FileManager.default.removeItem(at: temporary) }
             try output.write(to: temporary, options: .withoutOverwriting)
             let attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)

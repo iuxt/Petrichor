@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Synchronize Petrichor's version fields with the repository's VERSION file."""
+"""Synchronize Rabbit's version fields with the repository's VERSION file."""
 
 import argparse
 from contextlib import ExitStack
@@ -20,7 +20,7 @@ BUMP_COMPONENTS = {"bump-major": 0, "bump-minor": 1, "bump-patch": 2}
 # Each pattern covers the entire declaration and captures only its version value.
 MANIFESTS = (
     (
-        "Petrichor.xcodeproj/project.pbxproj",
+        "Rabbit.xcodeproj/project.pbxproj",
         rb'^[ \t]*MARKETING_VERSION[ \t]*=[ \t]*(?P<quote>"?)(?P<version>[^"; \t\r\n]+)(?P=quote)[ \t]*;[ \t]*\r?$',
         2,
     ),

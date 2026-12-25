@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct PetrichorApp: App {
+struct RabbitApp: App {
     @StateObject private var appCoordinator: AppCoordinator
     @StateObject private var localizationSettings: LocalizationSettings
     @NSApplicationDelegateAdaptor(AppDelegate.self)
@@ -118,7 +118,7 @@ struct PetrichorApp: App {
     }
 }
 
-extension PetrichorApp {
+extension RabbitApp {
     // MARK: - App Menu Commands
     
     @CommandsBuilder
@@ -143,9 +143,9 @@ extension PetrichorApp {
             )
         } label: {
             if #available(macOS 26.0, *) {
-                localizedMenuLabel("About Petrichor", systemImage: Icons.infoCircle)
+                localizedMenuLabel("About Rabbit", systemImage: Icons.infoCircle)
             } else {
-                localizedMenuText("About Petrichor")
+                localizedMenuText("About Rabbit")
             }
         }
     }
@@ -655,11 +655,11 @@ extension PetrichorApp {
         } label: {
             if #available(macOS 26.0, *) {
                 Label(
-                    title: { localizedMenuText("Petrichor User Guide") },
+                    title: { localizedMenuText("Rabbit User Guide") },
                     icon: { Image(systemName: "book.pages") }
                 )
             } else {
-                localizedMenuText("Petrichor User Guide")
+                localizedMenuText("Rabbit User Guide")
             }
         }
         .keyboardShortcut("?", modifiers: .command)

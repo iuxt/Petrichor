@@ -231,7 +231,7 @@ Karaoke lyrics renderer checks passed
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: command exits with status 0 and ends with `** BUILD SUCCEEDED **`.

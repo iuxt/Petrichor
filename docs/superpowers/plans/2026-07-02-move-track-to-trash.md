@@ -75,6 +75,6 @@ Expected: PASS.
 
 - [ ] **Step 3: Build without local signing**
 
-Run: `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug CODE_SIGNING_ALLOWED=NO build`
+Run: `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug CODE_SIGNING_ALLOWED=NO build`
 
 Expected: BUILD SUCCEEDED.

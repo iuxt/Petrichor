@@ -8,14 +8,14 @@
       </div>
       <div class="hero-intro">
         <p>那些认真收藏的专辑，<br>值得一个专心聆听的地方。</p>
-        <p class="muted">把音乐文件夹交给 Petrichor。<br>清晰的资料库、流动的歌词，和熟悉的 Mac 体验。</p>
-        <a class="button" href="{{ site.Params.download }}"><span aria-hidden="true">↓</span> 下载 Petrichor <span aria-hidden="true">↗</span></a>
+        <p class="muted">把音乐文件夹交给 Rabbit。<br>清晰的资料库、流动的歌词，和熟悉的 Mac 体验。</p>
+        <a class="button" href="{{ site.Params.download }}"><span aria-hidden="true">↓</span> 下载 Rabbit <span aria-hidden="true">↗</span></a>
         <span class="requirements">v{{ site.Params.version }} · {{ site.Params.requirements }}</span>
       </div>
     </div>
     <figure class="hero-preview">
       <div class="preview-label"><span><span class="status-dot" aria-hidden="true"></span> 你的音乐，你的资料库</span><span>01 / LIBRARY</span></div>
-      {{ partial "screenshot.html" (dict "name" "library-and-lyrics" "alt" "Petrichor 真实界面：本地资料库、歌曲搜索、TTML 对唱歌词和底部播放器" "eager" true) }}
+      {{ partial "screenshot.html" (dict "name" "library-and-lyrics" "alt" "Rabbit 真实界面：本地资料库、歌曲搜索、TTML 对唱歌词和底部播放器" "eager" true) }}
       <figcaption>从一首熟悉的歌，开始今天的聆听。<span>应用真实截图</span></figcaption>
     </figure>
   </div>
@@ -34,7 +34,7 @@
 <section id="lyrics" class="lyrics-section">
   <div class="container">
     <div class="section-heading"><div><p class="eyebrow">02 / 跟着每一句，走进音乐</p><h2>这一刻，<br>只留给音乐。</h2></div><div class="section-intro"><p>封面的颜色缓缓铺开，逐字歌词随歌声点亮。<br>打开全屏歌词，把注意力还给正在听的歌。</p><span class="quiet-label">TTML 逐字高亮 / 对唱排版 / 多语言切换</span></div></div>
-    <figure class="immersive-preview">{{ partial "screenshot.html" (dict "name" "immersive-lyrics" "alt" "Petrichor 全屏歌词真实界面：专辑封面、逐字高亮歌词与随封面变化的背景") }}<figcaption>02 / IMMERSIVE LYRICS <span>应用真实截图</span></figcaption></figure>
+    <figure class="immersive-preview">{{ partial "screenshot.html" (dict "name" "immersive-lyrics" "alt" "Rabbit 全屏歌词真实界面：专辑封面、逐字高亮歌词与随封面变化的背景") }}<figcaption>02 / IMMERSIVE LYRICS <span>应用真实截图</span></figcaption></figure>
     <div class="lyrics-details"><article><h3>在你喜欢的位置看歌词</h3><p>主窗口侧栏、全屏、迷你播放器和桌面歌词。从专心聆听到边工作边听，总有适合的位置。</p></article><article><h3>已有的歌词，直接读</h3><p>支持同名 TTML、KSC、LRC、SRT 与内嵌歌词。点击同步歌词跳转，或通过预览快速校准时间。</p></article><article><h3>缺少的资料，按需补齐</h3><p>手动搜索歌词、封面和歌曲标签。自动歌词与自动封面分别授权，默认关闭，下载不会覆盖已有内容。</p></article></div>
   </div>
 </section>
@@ -49,7 +49,7 @@
   <div><p class="eyebrow">开始之前</p><h2>你可能想知道。</h2></div>
   <div class="faq-list">
     <details><summary>需要联网或注册账户吗？</summary><p>无需注册账户，本地音乐的扫描、浏览、播放和已有歌词的读取均可离线使用。搜索在线标签、歌词或封面时才需要联网。自动歌词和自动封面为独立的可选功能，默认关闭。</p></details>
-    <details><summary>如何导入我的音乐？</summary><p>打开 Petrichor，点击「添加音乐文件夹」，选择已有的音乐目录，等待扫描完成即可。应用通过 macOS 沙盒访问你选择的目录，日常播放不改变音频文件和文件夹结构。</p></details>
+    <details><summary>如何导入我的音乐？</summary><p>打开 Rabbit，点击「添加音乐文件夹」，选择已有的音乐目录，等待扫描完成即可。应用通过 macOS 沙盒访问你选择的目录，日常播放不改变音频文件和文件夹结构。</p></details>
     <details><summary>可以使用已有的歌词文件吗？</summary><p>可以。将歌词与音频放在同一目录，保持相同文件名，例如 Song.flac 与 Song.ttml。旁车文件按 TTML → KSC → LRC → SRT 的优先级读取，没有有效旁车歌词时再读取内嵌歌词。</p></details>
     <details><summary>支持哪些 Mac？首次安装需要注意什么？</summary><p>需要 macOS 15 或更高版本，支持 Apple Silicon 和 Intel Mac。从 GitHub Releases 下载安装包，将应用拖入「应用程序」。当前自动发布的安装包未签名、未公证，首次打开可能出现 macOS 安全提示，请阅读对应版本的发布说明。</p></details>
     <details><summary>遇到问题，在哪里反馈？</summary><p>请前往 <a href="{{ site.Params.repository }}/issues">GitHub Issues</a>，附上 macOS 版本、应用版本和复现步骤。关于安装、格式与使用方式，也可以查看 <a href="{{ site.Params.repository }}#readme">项目文档</a>。</p></details>
@@ -57,6 +57,6 @@
 </section>
 
 <section id="download" class="download-section">
-  <div class="container download-inner">{{ $mark := resources.Get "brand/PetrichorMark.svg" }}<img class="download-mark" src="{{ $mark.RelPermalink }}" alt="" width="88" height="88"><p class="eyebrow">你的下一次聆听，从这里开始</p><h2>给收藏已久的音乐，<br>一个常常打开的理由。</h2><a class="button" href="{{ site.Params.download }}"><span aria-hidden="true">↓</span> 下载 Petrichor <span aria-hidden="true">↗</span></a><p class="requirements">{{ site.Params.requirements }}</p><p class="download-note">前往 GitHub Releases 获取安装包与版本说明。<br>当前安装包未签名、未公证。</p></div>
+  <div class="container download-inner">{{ $mark := resources.Get "brand/RabbitMark.svg" }}<img class="download-mark" src="{{ $mark.RelPermalink }}" alt="" width="88" height="88"><p class="eyebrow">你的下一次聆听，从这里开始</p><h2>给收藏已久的音乐，<br>一个常常打开的理由。</h2><a class="button" href="{{ site.Params.download }}"><span aria-hidden="true">↓</span> 下载 Rabbit <span aria-hidden="true">↗</span></a><p class="requirements">{{ site.Params.requirements }}</p><p class="download-note">前往 GitHub Releases 获取安装包与版本说明。<br>当前安装包未签名、未公证。</p></div>
 </section>
 {{ end }}

@@ -222,7 +222,7 @@ git commit -m "fix: 对称显示沉浸模式工具栏动画"
 
 **Files:**
 - Verify: `Scripts/test-*.sh`
-- Verify: `Petrichor.xcodeproj`
+- Verify: `Rabbit.xcodeproj`
 
 - [ ] **Step 1: 运行全部 shell 检查**
 
@@ -238,7 +238,7 @@ Expected: 所有脚本退出码为 0，包括 `Immersive toolbar transition chec
 
 - [ ] **Step 2: 运行 Debug 构建**
 
-Run: `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build`
 
 Expected: 退出码为 0，末尾包含 `** BUILD SUCCEEDED **`。
 

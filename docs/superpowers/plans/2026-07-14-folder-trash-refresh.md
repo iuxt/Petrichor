@@ -318,7 +318,7 @@ Expected: all scripts print their success messages, `git diff --check` prints no
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: exit 0 with `** BUILD SUCCEEDED **` and no new warnings from the modified files.

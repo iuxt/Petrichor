@@ -53,7 +53,7 @@ actor DownloadedLyricsFileStore: DownloadedLyricsWriting {
             guard overwrite && !automatic else { throw LyricsDownloadError.existingFile }
         }
         guard !lyrics.content.isEmpty else { throw LyricsDownloadError.noLyrics }
-        let temporary = directory.appendingPathComponent(".petrichor-lyrics-\(UUID().uuidString).tmp")
+        let temporary = directory.appendingPathComponent(".rabbit-lyrics-\(UUID().uuidString).tmp")
         defer { try? manager.removeItem(at: temporary) }
         try Data(lyrics.content.utf8).write(to: temporary, options: .withoutOverwriting)
         try Task.checkCancellation()

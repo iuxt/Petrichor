@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-derived="${PETRICHOR_DERIVED_DATA:-}"
+derived="${RABBIT_DERIVED_DATA:-}"
 if [[ -z "$derived" ]]; then
-    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Petrichor-*; do
+    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Rabbit-*; do
         if [[ -f "$candidate/Build/Products/Debug/SFBAudioEngine.o" ]]; then
             derived="$candidate"
             break
@@ -11,10 +11,10 @@ if [[ -z "$derived" ]]; then
     done
 fi
 if [[ ! -f "$derived/Build/Products/Debug/SFBAudioEngine.o" ]]; then
-    echo 'Build the Debug app first, or set PETRICHOR_DERIVED_DATA to its DerivedData directory.' >&2
+    echo 'Build the Debug app first, or set RABBIT_DERIVED_DATA to its DerivedData directory.' >&2
     exit 1
 fi
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-cue-decoder.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-cue-decoder.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 # Generate known PCM and reuse built package objects. This never opens an audio
 # device: it verifies the actual production decoder's boundaries and seek origin.

@@ -92,14 +92,14 @@ try FileManager.default.removeItem(at: caseVariant)
 precondition(!TrackTrashSidecars.sidecarURLs(forAudioURL: alternate).contains { $0.lastPathComponent == "cover.jpg" })
 
 let fallbackOne = TrackTrashFallback.fallbackURL(for: lonely, trashDirectory: trashRoot)
-guard fallbackOne.path.hasSuffix("Trash/Petrichor/Lonely.flac") else {
+guard fallbackOne.path.hasSuffix("Trash/Rabbit/Lonely.flac") else {
     fputs("Unexpected fallback path: \(fallbackOne.path)\n", stderr)
     exit(1)
 }
 try FileManager.default.createDirectory(at: fallbackOne.deletingLastPathComponent(), withIntermediateDirectories: true)
 touch(fallbackOne)
 let fallbackTwo = TrackTrashFallback.fallbackURL(for: lonely, trashDirectory: trashRoot)
-guard fallbackTwo.path.hasSuffix("Trash/Petrichor/Lonely 2.flac") else {
+guard fallbackTwo.path.hasSuffix("Trash/Rabbit/Lonely 2.flac") else {
     fputs("Fallback path should avoid collisions, got \(fallbackTwo.path)\n", stderr)
     exit(1)
 }

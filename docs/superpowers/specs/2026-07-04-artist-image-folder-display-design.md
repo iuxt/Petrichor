@@ -4,7 +4,7 @@ Date: 2026-07-04
 
 ## Context
 
-Petrichor recently removed database-backed artist artwork and added an opt-in artist image downloader. The current downloader saves downloaded artist images next to songs as `<artist>.jpg`. The next iteration should use a fixed per-library-root folder instead and make those images visible in the Home artist UI.
+Rabbit recently removed database-backed artist artwork and added an opt-in artist image downloader. The current downloader saves downloaded artist images next to songs as `<artist>.jpg`. The next iteration should use a fixed per-library-root folder instead and make those images visible in the Home artist UI.
 
 The user requirements are:
 
@@ -101,7 +101,7 @@ Run:
 ```sh
 bash Scripts/test-artist-image-sidecar-download.sh
 bash Scripts/test-localization-format-specifiers.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug CODE_SIGNING_ALLOWED=NO build
 ```
 
 The full `Scripts/test-*.sh` sweep should also pass before merging.

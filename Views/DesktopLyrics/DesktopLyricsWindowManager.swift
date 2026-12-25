@@ -8,7 +8,7 @@ final class DesktopLyricsWindowManager: NSObject {
     nonisolated static let scaleKey = "desktopLyricsWindowScale"
     nonisolated static let scaleRange = 0.6...1.75
 
-    private static let frameKey = "PetrichorDesktopLyricsWindowFrame"
+    private static let frameKey = "RabbitDesktopLyricsWindowFrame"
 
     private var window: DesktopLyricsWindow?
 
@@ -96,7 +96,8 @@ final class DesktopLyricsWindowManager: NSObject {
     }
 
     private func restoreFrame(into window: NSWindow) {
-        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey) else {
+        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey)
+            ?? UserDefaults.standard.string(forKey: "PetrichorDesktopLyricsWindowFrame") else {
             window.center()
             return
         }

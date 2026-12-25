@@ -205,7 +205,7 @@ enum MetadataEngine {
     }
 }
 SWIFT
-swiftc -parse-as-library Core/Artwork/ArtworkRequest.swift Core/Artwork/ArtworkFileCache.swift \
+swiftc -parse-as-library Core/Artwork/ArtworkRequest.swift Utilities/AppDataPaths.swift Core/Artwork/ArtworkFileCache.swift \
     Core/Artwork/ArtworkLoadLimiter.swift "$resolver" Core/Metadata/ExternalArtworkResolver.swift \
     "$tmpdir/PriorityRegression.swift" -o "$tmpdir/artwork-priority-regression"
 "$tmpdir/artwork-priority-regression" "$tmpdir"

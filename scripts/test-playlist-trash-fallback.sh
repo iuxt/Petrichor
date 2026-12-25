@@ -75,7 +75,7 @@ func assertPlaylistDeleteFallsBack(
     line: UInt = #line
 ) throws {
     let root = FileManager.default.temporaryDirectory
-        .appendingPathComponent("petrichor-playlist-trash-\(UUID().uuidString)", isDirectory: true)
+        .appendingPathComponent("rabbit-playlist-trash-\(UUID().uuidString)", isDirectory: true)
     let playlistDirectory = root.appendingPathComponent("playlists", isDirectory: true)
     let playlistURL = playlistDirectory.appendingPathComponent(playlistName).appendingPathExtension("m3u")
     try FileManager.default.createDirectory(at: playlistDirectory, withIntermediateDirectories: true)

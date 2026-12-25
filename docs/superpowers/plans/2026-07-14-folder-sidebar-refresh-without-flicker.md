@@ -107,7 +107,7 @@ Localization format specifier checks passed
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug CODE_SIGNING_ALLOWED=NO build
 ```
 
 Expected: exit status `0` ending with `** BUILD SUCCEEDED **`.

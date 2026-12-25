@@ -69,7 +69,7 @@ if ! rg -n 'let suspensionGeneration: UInt64' "$PLAYBACK" >/dev/null 2>&1; then
     exit 1
 fi
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-metadata-orchestration.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-metadata-orchestration.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cp "$ROOT_DIR/Core/Metadata/TrackMetadataEditModel.swift" \

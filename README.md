@@ -1,12 +1,12 @@
-# Petrichor
+# Rabbit
 
 一款原生 macOS 本地音乐播放器，用清晰的资料库、随专辑封面变化的界面和同步歌词，让收藏的音乐更方便浏览、也更适合专心聆听。
 
 使用 Swift、SwiftUI 和 AppKit 构建。添加自己的音乐文件夹，即可离线浏览和播放；需要补齐歌曲资料时，也可以按需搜索标签、歌词和封面。
 
-[下载安装](https://github.com/iuxt/Petrichor/releases) · [反馈问题](https://github.com/iuxt/Petrichor/issues)
+[下载安装](https://github.com/iuxt/Rabbit/releases) · [反馈问题](https://github.com/iuxt/Rabbit/issues)
 
-官网源码位于 [`website/`](website/README.md)，使用 Hugo 渲染，并通过 GitHub Actions 部署到 GitHub Pages。
+由 [张理坤（iuxt）](https://github.com/iuxt) 开发维护。官网源码位于 [`website/`](website/README.md)，使用 Hugo 渲染，并通过 GitHub Actions 部署到 GitHub Pages。
 
 ## 特点
 
@@ -22,7 +22,7 @@
 
 通过顶部导航切换首页、资料库、播放列表和文件夹，左侧按艺人、专辑等分类筛选，中间查看与搜索歌曲，右侧显示同步歌词。底部播放器集中展示封面、歌曲信息、播放进度和音频格式。
 
-![Petrichor 主窗口：资料库搜索、TTML 对唱歌词与底部播放器](docs/images/library-and-lyrics.png)
+![Rabbit 主窗口：资料库搜索、TTML 对唱歌词与底部播放器](docs/images/library-and-lyrics.png)
 
 ### 全屏歌词
 
@@ -30,7 +30,7 @@
 
 右键歌词可下载、重载、复制或调整歌词时间；右键封面可打开当前歌曲的操作菜单，查看信息、编辑标签、搜索封面或添加到播放列表。
 
-![Petrichor 全屏歌词：专辑封面、逐字高亮与封面色彩背景](docs/images/immersive-lyrics.png)
+![Rabbit 全屏歌词：专辑封面、逐字高亮与封面色彩背景](docs/images/immersive-lyrics.png)
 
 ## 主要功能
 
@@ -59,7 +59,7 @@ CUE 分轨支持手动和自动下载歌词，分别保存为 `专辑.cue.track0
 
 CUE 封面按整张专辑管理，下载为 `专辑.cue.jpg`，多文件 CUE 的所有分轨共用。自动下载不会覆盖已有封面，手动替换会提示影响整张专辑。
 
-分轨的标签编辑、保存在线标签和单曲音频删除保持禁用，可通过访达管理原文件。CUE 轨间暂不保证无缝衔接。包含 CUE 分轨的 `.m3u` 使用 Petrichor 的分轨路径约定，供本应用恢复播放。
+分轨的标签编辑、保存在线标签和单曲音频删除保持禁用，可通过访达管理原文件。CUE 轨间暂不保证无缝衔接。包含 CUE 分轨的 `.m3u` 使用 Rabbit 的分轨路径约定，供本应用恢复播放。
 
 ### 歌词与不同播放界面
 
@@ -110,20 +110,20 @@ AMLL 歌词保留为同名 `.ttml`，网易云音乐和 QQ 音乐歌词保存为
 
 系统要求：**macOS 15 或更高版本**，支持 Apple Silicon 和 Intel Mac。
 
-1. 从 [GitHub Releases](https://github.com/iuxt/Petrichor/releases) 下载 DMG，将 Petrichor 拖入“应用程序”目录。
+1. 从 [GitHub Releases](https://github.com/iuxt/Rabbit/releases) 下载 DMG，将 Rabbit 拖入“应用程序”目录。
 2. 打开应用，点击“添加音乐文件夹”，选择自己的音乐目录并等待扫描完成。
 3. 在资料库中浏览或搜索歌曲，双击开始播放；使用底部播放器打开歌词、队列、迷你播放器或全屏歌词。
 4. 按需在设置中调整外观、扫描频率、歌词字体及自动下载选项。
 
 当前仓库的自动发布流程生成**未签名、未公证**的安装包，首次打开可能触发 macOS 安全提示，请留意对应版本的发布说明。
 
-如果提示“Petrichor 已损坏，无法打开”或无法验证开发者，请先将应用拖入“应用程序”目录，确认下载来源可信后，在“终端”中运行：
+如果提示“Rabbit 已损坏，无法打开”或无法验证开发者，请先将应用拖入“应用程序”目录，确认下载来源可信后，在“终端”中运行：
 
 ```bash
-sudo xattr -r -d com.apple.quarantine /Applications/Petrichor.app
+sudo xattr -r -d com.apple.quarantine /Applications/Rabbit.app
 ```
 
-按提示输入 Mac 管理员密码（输入时不会显示字符），完成后重新打开 Petrichor。此命令会移除该应用的下载隔离属性；如果安装在其他位置，请替换命令中的应用路径。
+按提示输入 Mac 管理员密码（输入时不会显示字符），完成后重新打开 Rabbit。此命令会移除该应用的下载隔离属性；如果安装在其他位置，请替换命令中的应用路径。
 
 资料库分类依赖歌曲的标题、艺人、专辑等元数据。遇到信息缺失或分类不准确的歌曲，可以通过右键菜单打开歌曲属性，手动编辑或在线补齐标签。
 
@@ -141,6 +141,8 @@ sudo xattr -r -d com.apple.quarantine /Applications/Petrichor.app
 
 ## 本地文件与隐私
 
+新安装的 Rabbit 将资料库放在沙盒内的 `Application Support/Rabbit/`。从旧版升级时，应用沿用原沙盒和已有数据库。可在「设置 → 关于 → 应用数据」中打开实际目录。
+
 从 2.3.6 起，默认构建的应用使用本地临时签名启用 App Sandbox。首次创建沙盒时，系统会按迁移清单迁移应用支持目录。若旧文件夹授权失效，请重新选择相应的音乐目录。
 
 资料库和播放数据保存在本机，应用通过 macOS 沙盒访问用户选择的目录，不收集使用分析数据，也不上传音频文件。
@@ -151,10 +153,10 @@ sudo xattr -r -d com.apple.quarantine /Applications/Petrichor.app
 
 ## 开发
 
-使用 macOS 和 Xcode，打开 `Petrichor.xcodeproj`，选择 `Petrichor` scheme 即可构建：
+使用 macOS 和 Xcode，打开 `Rabbit.xcodeproj`，选择 `Rabbit` scheme 即可构建：
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 使用仓库根目录的 [build.sh](build.sh) 构建并安装客户端：
@@ -163,7 +165,7 @@ xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug b
 ./build.sh
 ```
 
-构建成功后，脚本正常退出正在运行的 Petrichor，将新 App 安装到 `/Applications/Petrichor.app`，清除 `com.apple.quarantine` 属性并启动。应用未能退出时会保留旧版本。可用 `--install-dir <目录>` 更改安装位置，或用 `--no-install` 仅构建 App。构建前会校验版本一致性，可用 `--no-check` 跳过。
+构建成功后，脚本正常退出正在运行的 Rabbit，将新 App 安装到 `/Applications/Rabbit.app`，清除 `com.apple.quarantine` 属性并启动。应用未能退出时会保留旧版本。可用 `--install-dir <目录>` 更改安装位置，或用 `--no-install` 仅构建 App。构建前会校验版本一致性，可用 `--no-check` 跳过。
 
 `./build.sh --dmg` 将本机架构的未签名 DMG 和 SHA256 校验文件写入 `build/installers/`。GitHub Actions 使用 `./build.sh --dmg --universal` 生成通用版 Release 安装包。可用 `--arm-only`、`--intel-only` 指定单一架构，或用 `--output-dir <目录>` 指定安装包位置。
 

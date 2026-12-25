@@ -24,13 +24,13 @@ enum MainMenuLocalizer {
             (["Playback", "播放"], localizedString("Playback")),
             (["Window", "窗口"], localizedString("Window")),
             (["Help", "帮助"], localizedString("Help")),
-            (["About Petrichor", "关于 Petrichor"], localizedString("About Petrichor")),
+            (["About Rabbit", "关于 Rabbit"], localizedString("About Rabbit")),
             (["Settings", "设置"], localizedString("Settings")),
             (["Services", "服务"], localizedString("Services")),
-            (["Hide Petrichor", "隐藏 Petrichor"], localizedString("Hide Petrichor")),
+            (["Hide Rabbit", "隐藏 Rabbit"], localizedString("Hide Rabbit")),
             (["Hide Others", "隐藏其他"], localizedString("Hide Others")),
             (["Show All", "全部显示"], localizedString("Show All")),
-            (["Quit Petrichor", "退出 Petrichor"], localizedString("Quit Petrichor")),
+            (["Quit Rabbit", "退出 Rabbit"], localizedString("Quit Rabbit")),
             (["Undo", "撤销"], localizedString("Undo")),
             (["Redo", "重做"], localizedString("Redo")),
             (["Cut", "剪切"], localizedString("Cut")),
@@ -69,7 +69,7 @@ enum MainMenuLocalizer {
             (["Exit Full Screen", "退出全屏幕", "退出全屏"], localizedString("Exit Full Screen")),
             (["Project Homepage", "项目主页"], localizedString("Project Homepage")),
             (["Support Development", "支持开发"], localizedString("Support Development")),
-            (["Petrichor User Guide", "Petrichor 用户指南"], localizedString("Petrichor User Guide"))
+            (["Rabbit User Guide", "Rabbit 用户指南"], localizedString("Rabbit User Guide"))
         ]
     }
 
@@ -110,8 +110,8 @@ enum MainMenuLocalizer {
             Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String,
             Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String,
             ProcessInfo.processInfo.processName,
-            "Petrichor",
-            "Petrichor Dev"
+            "Rabbit",
+            "Rabbit Dev"
         ]
         .compactMap { $0 }
         .reduce(into: [String]()) { names, name in

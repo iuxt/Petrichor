@@ -59,9 +59,9 @@ Stage only these two scripts plus this plan and its design specification.
 ### Task 2: Direct dependency and bridge
 
 **Files:**
-- Modify: `Petrichor.xcodeproj/project.pbxproj`
-- Modify if resolution changes: `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
-- Create: `Core/Metadata/PetrichorMetadataBridge.h`
+- Modify: `Rabbit.xcodeproj/project.pbxproj`
+- Modify if resolution changes: `Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
+- Create: `Core/Metadata/RabbitMetadataBridge.h`
 - Create: `Core/Metadata/ID3TagWriterBridge.h`
 - Create: `Core/Metadata/ID3TagWriterBridge.mm`
 - Create: `Core/Metadata/ID3TrackMetadataWriter.swift`
@@ -139,10 +139,10 @@ Expected: both print pass messages and exit zero.
 - [ ] **Step 1: Build the app target**
 
 ```sh
-CLANG_MODULE_CACHE_PATH=/tmp/PetrichorClangModuleCache \
-SWIFT_MODULECACHE_PATH=/tmp/PetrichorSwiftModuleCache \
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor \
-  -configuration Debug -derivedDataPath /tmp/PetrichorID3DerivedData \
+CLANG_MODULE_CACHE_PATH=/tmp/RabbitClangModuleCache \
+SWIFT_MODULECACHE_PATH=/tmp/RabbitSwiftModuleCache \
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit \
+  -configuration Debug -derivedDataPath /tmp/RabbitID3DerivedData \
   CODE_SIGNING_ALLOWED=NO build
 ```
 

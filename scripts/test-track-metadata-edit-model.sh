@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-metadata-model.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-metadata-model.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cp "$ROOT_DIR/Core/Metadata/TrackMetadataEditModel.swift" "$TMP_DIR/TrackMetadataEditModel.swift"

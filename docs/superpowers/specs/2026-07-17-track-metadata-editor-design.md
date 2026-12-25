@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a localized macOS metadata editor that opens from track context menus, reads tags directly from the selected audio files, writes only fields the user explicitly changes, supports single-track and batch editing, and refreshes Petrichor's library state from the tags actually written.
+Add a localized macOS metadata editor that opens from track context menus, reads tags directly from the selected audio files, writes only fields the user explicitly changes, supports single-track and batch editing, and refreshes Rabbit's library state from the tags actually written.
 
 ## Confirmed Product Decisions
 
@@ -10,7 +10,7 @@ Add a localized macOS metadata editor that opens from track context menus, reads
 - The first release edits common tags only: title, artist, album, album artist, composer, genre, release date, track number and total, disc number and total, BPM, compilation, and comment.
 - Batch fields use three-state semantics: common value, mixed value, and explicit edit.
 - An untouched mixed field preserves every file's original value. Entering a value applies it to every writable selected file. Explicitly clearing a dirty field removes that tag from every writable selected file.
-- If the current track must be written, Petrichor preserves its queue position, playback position, and playing or paused state across the write.
+- If the current track must be written, Rabbit preserves its queue position, playback position, and playing or paused state across the write.
 - The file is the source of truth. Successful writes are read back and then applied authoritatively to the database.
 
 ## Entry Points and Presentation
@@ -86,7 +86,7 @@ Compilation aggregates to `on`, `off`, or `mixed`, with a missing compilation ta
 
 ## Format Support
 
-The writer is independent of the active playback or metadata-reading backend. Petrichor already resolves SFBAudioEngine and CXXTagLib in its local build dependency graph. The app target declares CXXTagLib's `taglib` product directly so its Objective-C++ bridge has explicit compile-time access to selective ID3v2 APIs. This adds no runtime network service and preserves offline behavior.
+The writer is independent of the active playback or metadata-reading backend. Rabbit already resolves SFBAudioEngine and CXXTagLib in its local build dependency graph. The app target declares CXXTagLib's `taglib` product directly so its Objective-C++ bridge has explicit compile-time access to selective ID3v2 APIs. This adds no runtime network service and preserves offline behavior.
 
 The writable allowlist is based on the concrete SFBAudioEngine file types whose `writeMetadata()` implementations call a real TagLib save path:
 
@@ -122,7 +122,7 @@ Patch operations distinguish:
 
 Compilation uses only `unchanged` and `set(Bool)` because the UI treats an absent compilation tag and an explicit false value as the same `off` state. For ID3v2, false removes `TCMP` instead of writing `0`.
 
-Release date is stored exactly as accepted `YYYY` or `YYYY-MM-DD` text in ID3v2 `TDRC`; native non-ID3 formats use SFBAudioEngine's release-date field. Petrichor's existing metadata mapping derives the lightweight library year from the value read back.
+Release date is stored exactly as accepted `YYYY` or `YYYY-MM-DD` text in ID3v2 `TDRC`; native non-ID3 formats use SFBAudioEngine's release-date field. Rabbit's existing metadata mapping derives the lightweight library year from the value read back.
 
 After a successful `writeMetadata()` call, the service reopens the file and compares every dirty field with the expected normalized value. Verification ignores fields that were not part of the patch. A mismatch is a per-file failure even when the underlying writer returned success.
 
@@ -177,7 +177,7 @@ The playback manager snapshots the current track ID, queue position, sanitized p
 
 Only a current file that will actually be written is stopped. Read-only or skipped current files do not disturb playback.
 
-The current file is written and reindexed before the rest of the batch. Petrichor then updates the queue's track value, reopens the same URL, seeks to the saved time clamped to the reread duration, and restores state:
+The current file is written and reindexed before the rest of the batch. Rabbit then updates the queue's track value, reopens the same URL, seeks to the saved time clamped to the reread duration, and restores state:
 
 - playing resumes playing;
 - paused remains paused at the saved position;
@@ -185,7 +185,7 @@ The current file is written and reindexed before the rest of the batch. Petricho
 
 After the seek completes, the restored position should be within one second of the saved position unless it was clamped to the new duration.
 
-If writing or verification fails, Petrichor reopens the unchanged or still-readable URL and restores the same state. Playback restoration is attempted independently of metadata-save success and is reported separately if it cannot be completed.
+If writing or verification fails, Rabbit reopens the unchanged or still-readable URL and restores the same state. Playback restoration is attempted independently of metadata-save success and is reported separately if it cannot be completed.
 
 ## Results and Error Handling
 
@@ -254,7 +254,7 @@ File-level smoke tests operate only on temporary audio fixtures or disposable co
 - Explicitly clear text, numeric, date, and comment tags, and set compilation both on and off.
 - Mix writable, unsupported, missing, and read-only files in one selection.
 - Save the current track while playing and while paused; verify track, queue position, state, and approximate playback time.
-- Relaunch Petrichor and confirm file tags, library categories, search results, playlists, queue metadata, and track details remain consistent.
+- Relaunch Rabbit and confirm file tags, library categories, search results, playlists, queue metadata, and track details remain consistent.
 
 Before delivery, run the focused checks, `Scripts/test-localization-format-specifiers.sh`, every `Scripts/test-*.sh` check, and a Debug `xcodebuild`.
 

@@ -42,7 +42,7 @@ Add a focused source check that verifies:
 - File Details is rendered through `metadataSection`.
 - The obsolete collapsible view and expansion state are absent.
 
-Run the focused check, the localization format-specifier check, and a Debug build of the Petrichor scheme when the local Xcode environment permits it.
+Run the focused check, the localization format-specifier check, and a Debug build of the Rabbit scheme when the local Xcode environment permits it.
 
 ## Out of Scope
 

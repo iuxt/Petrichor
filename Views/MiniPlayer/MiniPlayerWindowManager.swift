@@ -20,7 +20,7 @@ import AppKit
 final class MiniPlayerWindowManager: NSObject {
     static let shared = MiniPlayerWindowManager()
 
-    private static let frameKey = "PetrichorMiniPlayerWindow"
+    private static let frameKey = "RabbitMiniPlayerWindow"
 
     private var window: NSWindow?
 
@@ -82,7 +82,8 @@ final class MiniPlayerWindowManager: NSObject {
     /// Restores the saved global frame (origin encodes the display) when it's still
     /// on a connected screen; otherwise centers.
     private func restoreFrame(into window: NSWindow) {
-        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey) else {
+        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey)
+            ?? UserDefaults.standard.string(forKey: "PetrichorMiniPlayerWindow") else {
             window.center()
             return
         }

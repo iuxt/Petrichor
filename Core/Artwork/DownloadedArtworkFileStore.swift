@@ -45,7 +45,7 @@ actor DownloadedArtworkFileStore: DownloadedArtworkWriting {
             album == FilesystemUtils.sanitizeFilename(album) && album.count <= 200
         let stem = exactAlbum && safeAlbum ? album : audioURL.deletingPathExtension().lastPathComponent
         let destination = directory.appendingPathComponent(stem).appendingPathExtension("jpg")
-        let temporary = directory.appendingPathComponent(".petrichor-artwork-\(UUID().uuidString).tmp")
+        let temporary = directory.appendingPathComponent(".rabbit-artwork-\(UUID().uuidString).tmp")
         defer { try? manager.removeItem(at: temporary) }
         try image.write(to: temporary, options: .withoutOverwriting)
         try Task.checkCancellation()
@@ -119,7 +119,7 @@ actor DownloadedArtworkFileStore: DownloadedArtworkWriting {
             }
             guard overwrite else { throw ArtworkDownloadError.existingArtwork }
         }
-        let temporary = directory.appendingPathComponent(".petrichor-artwork-\(UUID().uuidString).tmp")
+        let temporary = directory.appendingPathComponent(".rabbit-artwork-\(UUID().uuidString).tmp")
         defer { try? manager.removeItem(at: temporary) }
         try image.write(to: temporary, options: .withoutOverwriting)
         try Task.checkCancellation()

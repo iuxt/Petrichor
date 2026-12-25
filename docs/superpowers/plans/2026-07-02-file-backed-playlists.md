@@ -21,7 +21,7 @@
 - Modify `Managers/Database/DMSetup.swift` and `Managers/Database/DatabaseMigration.swift`: seed and migrate only the two retained built-in smart playlists.
 - Modify `Managers/Database/DMPlaylists.swift`: keep smart playlist DB paths; stop regular playlist DB assumptions from affecting runtime.
 - Modify `Managers/Library/LMLibrary.swift` and `Managers/Library/LMFolders.swift`: reload file-backed playlists after folder load and refresh.
-- Modify `Views/Main/ContentView.swift`, `PetrichorApp.swift`, `Views/Playlists/PlaylistSidebarView.swift`, and remove or orphan `Views/Playlists/Sheets/ExportPlaylistsSheet.swift`: remove import/export entry points.
+- Modify `Views/Main/ContentView.swift`, `RabbitApp.swift`, `Views/Playlists/PlaylistSidebarView.swift`, and remove or orphan `Views/Playlists/Sheets/ExportPlaylistsSheet.swift`: remove import/export entry points.
 - Create `Scripts/test-file-backed-playlists-codec.sh`: test M3U codec behavior without the app runtime.
 - Create `Scripts/test-file-backed-playlists-integration.sh`: static/runtime checks for menu removal, default playlist seeding, and file-backed method wiring.
 
@@ -975,7 +975,7 @@ git commit -m "feat: write regular playlists to m3u files"
 ### Task 7: Remove Import/Export UI and Built-In Favorites Playlist Runtime Hooks
 
 **Files:**
-- Modify: `PetrichorApp.swift`
+- Modify: `RabbitApp.swift`
 - Modify: `Views/Main/ContentView.swift`
 - Modify: `Views/Playlists/PlaylistSidebarView.swift`
 - Modify: `Managers/Playlist/PMTrackUpdate.swift`
@@ -986,7 +986,7 @@ git commit -m "feat: write regular playlists to m3u files"
 Append before final `printf`:
 
 ```bash
-if rg -n "Import Playlists|Export Playlists|importPlaylistsMenuItem|exportPlaylistsMenuItem|showingExportPlaylistSheet|ExportPlaylistsSheet|\\.importPlaylists|\\.exportPlaylists" PetrichorApp.swift Views Managers/Playlist >/dev/null; then
+if rg -n "Import Playlists|Export Playlists|importPlaylistsMenuItem|exportPlaylistsMenuItem|showingExportPlaylistSheet|ExportPlaylistsSheet|\\.importPlaylists|\\.exportPlaylists" RabbitApp.swift Views Managers/Playlist >/dev/null; then
     printf 'Import/export playlist UI or notifications are still present.\n' >&2
     exit 1
 fi
@@ -1009,7 +1009,7 @@ Expected: FAIL with `Import/export playlist UI or notifications are still presen
 
 - [ ] **Step 3: Remove macOS menu import/export commands**
 
-In `PetrichorApp.swift`, remove the Playlists submenu that only contains `importPlaylistsMenuItem()` and `exportPlaylistsMenuItem()`. Delete the `importPlaylistsMenuItem()` and `exportPlaylistsMenuItem()` helper methods.
+In `RabbitApp.swift`, remove the Playlists submenu that only contains `importPlaylistsMenuItem()` and `exportPlaylistsMenuItem()`. Delete the `importPlaylistsMenuItem()` and `exportPlaylistsMenuItem()` helper methods.
 
 - [ ] **Step 4: Remove ContentView import/export state and handlers**
 
@@ -1050,7 +1050,7 @@ Expected: PASS.
 - [ ] **Step 8: Commit**
 
 ```bash
-git add PetrichorApp.swift Views/Main/ContentView.swift Views/Playlists/PlaylistSidebarView.swift Managers/Playlist/PMTrackUpdate.swift Scripts/test-file-backed-playlists-integration.sh
+git add RabbitApp.swift Views/Main/ContentView.swift Views/Playlists/PlaylistSidebarView.swift Managers/Playlist/PMTrackUpdate.swift Scripts/test-file-backed-playlists-integration.sh
 git commit -m "feat: remove playlist import export workflow"
 ```
 
@@ -1159,7 +1159,7 @@ Expected: both PASS.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: `** BUILD SUCCEEDED **`.
@@ -1179,7 +1179,7 @@ Run:
 ```bash
 Scripts/test-file-backed-playlists-codec.sh
 Scripts/test-file-backed-playlists-integration.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: scripts PASS and build succeeds.
@@ -1198,7 +1198,7 @@ Expected: changes are limited to file-backed playlist behavior, import/export re
 - [ ] **Step 6: Commit final fixes**
 
 ```bash
-git add Core/M3UPlaylistCodec.swift Managers/Playlist/PlaylistFileStore.swift Models/Core/Playlist.swift Managers/Playlist/PlaylistManager.swift Managers/Playlist/PMRegularPlaylists.swift Managers/Playlist/PMTrackUpdate.swift Managers/Library/LMLibrary.swift Managers/Library/LMFolders.swift Managers/Database/DMSetup.swift Managers/Database/DatabaseMigration.swift Views/Main/ContentView.swift Views/Playlists/PlaylistSidebarView.swift PetrichorApp.swift Scripts/test-file-backed-playlists-codec.sh Scripts/test-file-backed-playlists-integration.sh
+git add Core/M3UPlaylistCodec.swift Managers/Playlist/PlaylistFileStore.swift Models/Core/Playlist.swift Managers/Playlist/PlaylistManager.swift Managers/Playlist/PMRegularPlaylists.swift Managers/Playlist/PMTrackUpdate.swift Managers/Library/LMLibrary.swift Managers/Library/LMFolders.swift Managers/Database/DMSetup.swift Managers/Database/DatabaseMigration.swift Views/Main/ContentView.swift Views/Playlists/PlaylistSidebarView.swift RabbitApp.swift Scripts/test-file-backed-playlists-codec.sh Scripts/test-file-backed-playlists-integration.sh
 git commit -m "fix: finalize file-backed playlist behavior"
 ```
 

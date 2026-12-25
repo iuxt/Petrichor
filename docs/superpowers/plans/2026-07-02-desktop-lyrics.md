@@ -18,7 +18,7 @@
 - Create `Views/DesktopLyrics/DesktopLyricsView.swift`: compact two-line SwiftUI desktop lyrics surface with drag behavior.
 - Create `Views/DesktopLyrics/DesktopLyricsWindowManager.swift`: AppKit owner for the floating borderless window, click-through behavior, and frame persistence.
 - Modify `Application/AppDelegate.swift`: register default desktop lyrics settings.
-- Modify `PetrichorApp.swift`: open/close/update the desktop lyrics window from app-level settings changes.
+- Modify `RabbitApp.swift`: open/close/update the desktop lyrics window from app-level settings changes.
 - Modify `Views/Settings/AppearanceTabView.swift`: add a `Desktop Lyrics` section.
 - Modify `Utilities/DiagnosticSnapshot.swift`: include desktop lyrics settings in diagnostics.
 - Modify `Resources/Localizable.xcstrings`: add localized entries for new user-facing strings after Swift string extraction.
@@ -385,7 +385,7 @@ Expected: PASS with `Desktop lyrics line selection tests passed`.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: build succeeds.
@@ -582,7 +582,7 @@ Run:
 
 ```bash
 Scripts/test-desktop-lyrics-line-selection.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: script passes. Build fails only with `cannot find 'DesktopLyricsWindowManager' in scope`; Task 4 adds that type before this task is committed.
@@ -614,7 +614,7 @@ import AppKit
 final class DesktopLyricsWindowManager: NSObject {
     static let shared = DesktopLyricsWindowManager()
 
-    private static let frameKey = "PetrichorDesktopLyricsWindowFrame"
+    private static let frameKey = "RabbitDesktopLyricsWindowFrame"
     private let defaultSize = NSSize(width: 560, height: 96)
 
     private var window: DesktopLyricsWindow?
@@ -726,7 +726,7 @@ Run:
 
 ```bash
 Scripts/test-desktop-lyrics-line-selection.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: script passes and build succeeds.
@@ -744,7 +744,7 @@ git commit -m "feat: add desktop lyrics window"
 
 **Files:**
 - Modify: `Application/AppDelegate.swift`
-- Modify: `PetrichorApp.swift`
+- Modify: `RabbitApp.swift`
 - Modify: `Utilities/DiagnosticSnapshot.swift`
 - Test: `Scripts/test-desktop-lyrics-line-selection.sh`
 
@@ -774,7 +774,7 @@ The defaults dictionary tail should become:
 
 - [ ] **Step 2: Add app-level setting observation**
 
-In `PetrichorApp.swift`, add the setting near the existing `@AppStorage` properties:
+In `RabbitApp.swift`, add the setting near the existing `@AppStorage` properties:
 
 ```swift
     @AppStorage("desktopLyricsEnabled")
@@ -821,7 +821,7 @@ Run:
 
 ```bash
 Scripts/test-desktop-lyrics-line-selection.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: script passes and build succeeds.
@@ -829,7 +829,7 @@ Expected: script passes and build succeeds.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add Application/AppDelegate.swift PetrichorApp.swift Utilities/DiagnosticSnapshot.swift
+git add Application/AppDelegate.swift RabbitApp.swift Utilities/DiagnosticSnapshot.swift
 git commit -m "feat: wire desktop lyrics settings"
 ```
 
@@ -920,7 +920,7 @@ Run:
 
 ```bash
 Scripts/test-desktop-lyrics-line-selection.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: script passes and build succeeds.
@@ -944,7 +944,7 @@ git commit -m "feat: add desktop lyrics settings UI"
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: build succeeds and string extraction updates or preserves `Resources/Localizable.xcstrings`.
@@ -1023,7 +1023,7 @@ Expected: PASS with `Desktop lyrics line selection tests passed`.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: build succeeds.
@@ -1060,7 +1060,7 @@ Expected: only intentional files are modified or the tree is clean after the las
 If Task 8 required small fixes, commit them:
 
 ```bash
-git add Core/DesktopLyricsLineSelection.swift Scripts/test-desktop-lyrics-line-selection.sh Views/DesktopLyrics/DesktopLyricsLineProvider.swift Views/DesktopLyrics/DesktopLyricsView.swift Views/DesktopLyrics/DesktopLyricsWindowManager.swift Application/AppDelegate.swift PetrichorApp.swift Views/Settings/AppearanceTabView.swift Utilities/DiagnosticSnapshot.swift Resources/Localizable.xcstrings
+git add Core/DesktopLyricsLineSelection.swift Scripts/test-desktop-lyrics-line-selection.sh Views/DesktopLyrics/DesktopLyricsLineProvider.swift Views/DesktopLyrics/DesktopLyricsView.swift Views/DesktopLyrics/DesktopLyricsWindowManager.swift Application/AppDelegate.swift RabbitApp.swift Views/Settings/AppearanceTabView.swift Utilities/DiagnosticSnapshot.swift Resources/Localizable.xcstrings
 git commit -m "fix: polish desktop lyrics integration"
 ```
 

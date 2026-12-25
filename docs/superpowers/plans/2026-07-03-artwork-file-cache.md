@@ -180,7 +180,7 @@ final class ArtworkFileCache {
     private let rootURL: URL
     private let imagesURL: URL
     private let maxBytes: Int64
-    private let queue = DispatchQueue(label: "org.petrichor.artwork-file-cache", qos: .utility)
+    private let queue = DispatchQueue(label: "org.rabbit.artwork-file-cache", qos: .utility)
 
     init(
         fileManager: FileManager = .default,
@@ -312,7 +312,7 @@ final class ArtworkFileCache {
 
 - [ ] **Step 4: Add new files to the Xcode project**
 
-Update `Petrichor.xcodeproj/project.pbxproj` so `Core/Artwork/ArtworkRequest.swift` and `Core/Artwork/ArtworkFileCache.swift` are included in the app target.
+Update `Rabbit.xcodeproj/project.pbxproj` so `Core/Artwork/ArtworkRequest.swift` and `Core/Artwork/ArtworkFileCache.swift` are included in the app target.
 
 - [ ] **Step 5: Run the cache script**
 
@@ -322,7 +322,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 6: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -331,7 +331,7 @@ Expected: build succeeds.
 Run:
 
 ```bash
-git add Core/Artwork/ArtworkRequest.swift Core/Artwork/ArtworkFileCache.swift Scripts/test-artwork-cache.sh Petrichor.xcodeproj/project.pbxproj
+git add Core/Artwork/ArtworkRequest.swift Core/Artwork/ArtworkFileCache.swift Scripts/test-artwork-cache.sh Rabbit.xcodeproj/project.pbxproj
 git commit -m "feat: add bounded artwork file cache"
 ```
 
@@ -489,7 +489,7 @@ final class ArtworkResolver {
 
 - [ ] **Step 5: Add resolver file to Xcode project**
 
-Update `Petrichor.xcodeproj/project.pbxproj` so `Core/Artwork/ArtworkResolver.swift` is included in the app target.
+Update `Rabbit.xcodeproj/project.pbxproj` so `Core/Artwork/ArtworkResolver.swift` is included in the app target.
 
 - [ ] **Step 6: Run resolver script**
 
@@ -499,7 +499,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 7: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -508,7 +508,7 @@ Expected: build succeeds.
 Run:
 
 ```bash
-git add Core/Artwork/ArtworkResolver.swift Core/Metadata/MetadataEngine.swift Core/Metadata/CrescendoMetadataReader.swift Core/Metadata/SFBMetadataReader.swift Scripts/test-artwork-resolver-priority.sh Petrichor.xcodeproj/project.pbxproj
+git add Core/Artwork/ArtworkResolver.swift Core/Metadata/MetadataEngine.swift Core/Metadata/CrescendoMetadataReader.swift Core/Metadata/SFBMetadataReader.swift Scripts/test-artwork-resolver-priority.sh Rabbit.xcodeproj/project.pbxproj
 git commit -m "feat: resolve artwork from files"
 ```
 
@@ -588,7 +588,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 7: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -699,7 +699,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 7: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -803,7 +803,7 @@ struct AsyncArtworkImage<Placeholder: View>: View {
 
 - [ ] **Step 4: Add component to Xcode project**
 
-Update `Petrichor.xcodeproj/project.pbxproj` so `Views/Components/Artwork/AsyncArtworkImage.swift` is included in the app target.
+Update `Rabbit.xcodeproj/project.pbxproj` so `Views/Components/Artwork/AsyncArtworkImage.swift` is included in the app target.
 
 - [ ] **Step 5: Remove DB artwork population helpers**
 
@@ -827,7 +827,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 7: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds. Any build failures should identify remaining view call sites that still expect pre-populated artwork data; update those call sites in Task 6.
 
@@ -836,7 +836,7 @@ Expected: build succeeds. Any build failures should identify remaining view call
 Run:
 
 ```bash
-git add Views/Components/Artwork/AsyncArtworkImage.swift Managers/Database/DMQueries.swift Managers/Database/DMSearchQueries.swift Managers/Database/DMSmartPlaylistQueries.swift Managers/Database/DMPlaylists.swift Managers/Database/DMPinnedItems.swift Managers/Library/LMDiscover.swift Scripts/test-no-artwork-db-reads.sh Petrichor.xcodeproj/project.pbxproj
+git add Views/Components/Artwork/AsyncArtworkImage.swift Managers/Database/DMQueries.swift Managers/Database/DMSearchQueries.swift Managers/Database/DMSmartPlaylistQueries.swift Managers/Database/DMPlaylists.swift Managers/Database/DMPinnedItems.swift Managers/Library/LMDiscover.swift Scripts/test-no-artwork-db-reads.sh Rabbit.xcodeproj/project.pbxproj
 git commit -m "refactor: remove sqlite artwork read paths"
 ```
 
@@ -947,7 +947,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 9: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -1051,7 +1051,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 7: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -1125,7 +1125,7 @@ extension LibraryManager {
 }
 ```
 
-Add `Managers/Library/LMArtworkCache.swift` to `Petrichor.xcodeproj/project.pbxproj`.
+Add `Managers/Library/LMArtworkCache.swift` to `Rabbit.xcodeproj/project.pbxproj`.
 
 - [ ] **Step 4: Add settings rows**
 
@@ -1160,7 +1160,7 @@ Expected: PASS with no output.
 
 - [ ] **Step 6: Build**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -1169,7 +1169,7 @@ Expected: build succeeds.
 Run:
 
 ```bash
-git add Managers/Library/LMArtworkCache.swift Views/Settings/LibraryTabView.swift Scripts/test-artwork-cache-maintenance.sh Petrichor.xcodeproj/project.pbxproj
+git add Managers/Library/LMArtworkCache.swift Views/Settings/LibraryTabView.swift Scripts/test-artwork-cache-maintenance.sh Rabbit.xcodeproj/project.pbxproj
 git commit -m "feat: add artwork cache maintenance"
 ```
 
@@ -1209,7 +1209,7 @@ Expected: all scripts exit 0.
 
 - [ ] **Step 3: Build app**
 
-Run: `xcodebuild -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -scheme Rabbit -configuration Debug build`
 
 Expected: build succeeds.
 
@@ -1229,7 +1229,7 @@ Run the app and verify:
 Run:
 
 ```bash
-DB="$HOME/Library/Application Support/org.Petrichor/petrichor.db"
+DB="$HOME/Library/Application Support/Rabbit/rabbit.db"
 sqlite3 -header -column "$DB" <<'SQL'
 SELECT 'albums.artwork_data' AS column_name, COUNT(*) AS rows FROM albums WHERE artwork_data IS NOT NULL
 UNION ALL SELECT 'artists.artwork_data', COUNT(*) FROM artists WHERE artwork_data IS NOT NULL

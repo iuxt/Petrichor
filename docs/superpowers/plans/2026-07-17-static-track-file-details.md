@@ -178,7 +178,7 @@ Localization format specifier checks passed
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: exit 0 with `** BUILD SUCCEEDED **`.

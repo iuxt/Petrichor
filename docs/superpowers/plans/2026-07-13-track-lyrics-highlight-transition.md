@@ -136,7 +136,7 @@ git commit -m "fix(lyrics): 立即切换当前行高亮"
 
 **Files:**
 - Verify: `Scripts/test-*.sh`
-- Verify: `Petrichor.xcodeproj`
+- Verify: `Rabbit.xcodeproj`
 
 - [ ] **Step 1: 运行全部 shell 检查**
 
@@ -146,7 +146,7 @@ Expected: 所有脚本退出码均为 0；没有 `FAIL` 或错误输出。
 
 - [ ] **Step 2: 构建 Debug 应用**
 
-Run: `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build`
 
 Expected: 退出码为 0，输出以 `** BUILD SUCCEEDED **` 结束。
 

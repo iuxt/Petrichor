@@ -90,14 +90,14 @@ enum Icons {
 // MARK: - About
 
 enum About {
+    // Keep the sandbox, bookmarks and preferences of existing installations.
     static let bundleIdentifier = "org.Petrichor"
-    static let appTitle = "Petrichor"
-    static let appSubtitle = "An offline macOS music player"
-    static let appWebsite = "https://github.com/iuxt/Petrichor"
-    static let appWiki = "https://github.com/iuxt/Petrichor/wiki"
+    static let appTitle = "Rabbit"
+    static let appWebsite = "https://github.com/iuxt/Rabbit"
+    static let appWiki = "https://github.com/iuxt/Rabbit/wiki"
     static let sponsor = "https://github.com/sponsors/iuxt"
     // Synchronized from VERSION by scripts/version.py.
-    static let appVersion = "2.3.6"
+    static let appVersion = "3.0.0"
     static let appBuild = "152"
     static let knownArtistsSampleFile = "known_artists_YYYYMMDD.txt"
 }
@@ -105,7 +105,7 @@ enum About {
 // MARK: - Audio File Formats
 
 enum AudioFormat {
-    // The set of file extensions Petrichor imports and plays. This is the app's
+    // The set of file extensions Rabbit imports and plays. This is the app's
     // supported list and stays the same regardless of the active engine.
     static let supportedExtensions = [
         // Core Audio formats

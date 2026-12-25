@@ -8,9 +8,9 @@ This is a hard removal, not a UI-only hide. After implementation, production cod
 
 ## Current Context
 
-Petrichor is a SwiftUI/AppKit macOS music player. Favorites currently span UI, model, database, playlist logic, Last.fm integration, automation, localization, and docs. Update checking is implemented through Sparkle and appears in app startup, the app menu, settings, Info.plist, package/project dependencies, localization, acknowledgements, and docs.
+Rabbit is a SwiftUI/AppKit macOS music player. Favorites currently span UI, model, database, playlist logic, Last.fm integration, automation, localization, and docs. Update checking is implemented through Sparkle and appears in app startup, the app menu, settings, Info.plist, package/project dependencies, localization, acknowledgements, and docs.
 
-The repository already has unrelated uncommitted work in files such as `Managers/Database/DMFolders.swift`, `Managers/Database/DMTrackProcessing.swift`, `Petrichor.xcodeproj/project.pbxproj`, `Utilities/FilesystemUtils.swift`, and new external-artwork files. Implementation must preserve those changes and stage only files intentionally changed for this removal.
+The repository already has unrelated uncommitted work in files such as `Managers/Database/DMFolders.swift`, `Managers/Database/DMTrackProcessing.swift`, `Rabbit.xcodeproj/project.pbxproj`, `Utilities/FilesystemUtils.swift`, and new external-artwork files. Implementation must preserve those changes and stage only files intentionally changed for this removal.
 
 ## Recommended Approach
 
@@ -33,7 +33,7 @@ Remove all user-visible favorite controls and all associated runtime behavior:
 - Track table: remove the favorite column, favorite cell button, favorite sort field, and local favorite-state cache.
 - Track detail and metadata display: remove Favorite/Yes metadata rows.
 - Playlist manager: remove `toggleFavorite`, favorite update methods, favorite notifications, and favorite-specific helper methods.
-- Last.fm integration: remove the “Sync favorites as Loved tracks” setting, its explanatory popover, favorite notification observer, and Loved sync behavior triggered by Petrichor favorites.
+- Last.fm integration: remove the “Sync favorites as Loved tracks” setting, its explanatory popover, favorite notification observer, and Loved sync behavior triggered by Rabbit favorites.
 - Automation: remove the Toggle Favorite intent, shortcut, transport method, and favorite property from track automation entities/snapshots.
 - Smart playlists: remove Favorite as a selectable field and remove SQL/in-memory evaluator support for `isFavorite`.
 - Localization and docs: remove strings and documentation that describe favorite support, while keeping unrelated uses of the word “favorite” only when they mean generic user preference rather than the removed feature.
@@ -103,7 +103,7 @@ Add or update focused tests/scripts to catch leftover feature hooks:
 - A migration/setup check should assert `v15_remove_track_favorites` exists, setup no longer creates `idx_tracks_is_favorite`, and default Favorites playlist hooks remain absent.
 - An update-removal check should fail if production files still contain Sparkle imports, updater controller usage, Sparkle Info.plist keys, `Check for Updates...`, or `automaticUpdatesEnabled`.
 - Existing localization format-specifier tests should pass after string removals.
-- `xcodebuild` for the Petrichor scheme should be run if local Xcode tooling permits it.
+- `xcodebuild` for the Rabbit scheme should be run if local Xcode tooling permits it.
 
 Manual QA after implementation:
 

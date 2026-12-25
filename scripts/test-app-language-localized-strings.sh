@@ -13,13 +13,13 @@ if ! rg -n 'static var currentLanguage' "$allowed_file" >/dev/null; then
     exit 1
 fi
 
-if ! rg -n 'localizationSettings\.\$appLanguage' PetrichorApp.swift >/dev/null; then
-    printf '%s\n' 'PetrichorApp must observe app language changes to refresh non-view UI.' >&2
+if ! rg -n 'localizationSettings\.\$appLanguage' RabbitApp.swift >/dev/null; then
+    printf '%s\n' 'RabbitApp must observe app language changes to refresh non-view UI.' >&2
     exit 1
 fi
 
-if ! rg -n 'MainMenuLocalizer\.refresh\(\)' PetrichorApp.swift >/dev/null; then
-    printf '%s\n' 'PetrichorApp must refresh the macOS main menu when app language changes.' >&2
+if ! rg -n 'MainMenuLocalizer\.refresh\(\)' RabbitApp.swift >/dev/null; then
+    printf '%s\n' 'RabbitApp must refresh the macOS main menu when app language changes.' >&2
     exit 1
 fi
 
@@ -116,17 +116,17 @@ if rg -n 'Text\("(Our newer engine|Turn it off to switch back|Shows small badges
 fi
 
 command_literal_uses="$(
-    rg -n '\bCommandMenu\("[^"]+"\)|\bWindowGroup\("[^"]+"|\bLabel\("[^"]+"|\bText\("[^"]+"|\bButton\("[^"]+"' PetrichorApp.swift \
+    rg -n '\bCommandMenu\("[^"]+"\)|\bWindowGroup\("[^"]+"|\bLabel\("[^"]+"|\bText\("[^"]+"|\bButton\("[^"]+"' RabbitApp.swift \
         || true
 )"
 
 if [[ -n "$command_literal_uses" ]]; then
-    printf '%s\n' 'PetrichorApp command/menu labels must use String(appLocalized:) so the macOS menu bar follows the in-app language setting:' >&2
+    printf '%s\n' 'RabbitApp command/menu labels must use String(appLocalized:) so the macOS menu bar follows the in-app language setting:' >&2
     printf '%s\n' "$command_literal_uses" >&2
     exit 1
 fi
 
-for key in File View Window Services Hide "Hide Petrichor" "Hide Others" "Show All"; do
+for key in File View Window Services Hide "Hide Rabbit" "Hide Others" "Show All"; do
     if ! rg -n "^    \"${key}\":" Resources/Localizable.xcstrings >/dev/null; then
         printf 'Localizable.xcstrings must include the standard macOS menu key: %s\n' "$key" >&2
         exit 1
@@ -141,7 +141,7 @@ strings = json.loads(Path("Resources/Localizable.xcstrings").read_text())["strin
 required_library_help = {
     "Hold the ⌘ key while clicking Refresh for a forced deep re-scan of all metadata.": "单击“刷新”时按住 ⌘ 键，可强制深度重新扫描所有元数据。",
     "Cleans up unreferenced database records and compacts the database. Offline library folders are preserved.": "清理无引用的数据库记录并压缩数据库，保留离线的资料库文件夹。",
-    "Stores generated cover files outside the database. Petrichor trims this cache automatically when it grows past its size limit.": "将生成的封面文件存储在数据库外。当缓存超过大小限制时，Petrichor 会自动清理。",
+    "Stores generated cover files outside the database. Rabbit trims this cache automatically when it grows past its size limit.": "将生成的封面文件存储在数据库外。当缓存超过大小限制时，Rabbit 会自动清理。",
     "Removes all folders, tracks, playlists, and pinned items. Use the checkbox in the confirmation dialog to optionally reset app preferences.": "移除所有文件夹、曲目、播放列表和固定项目。可在确认对话框中勾选复选框，以同时重置应用偏好设置。",
 }
 
@@ -225,10 +225,10 @@ let playbackItem = NSMenuItem(title: "播放", action: nil, keyEquivalent: "")
 playbackItem.submenu = NSMenu(title: "播放")
 menu.addItem(playbackItem)
 
-let appItem = NSMenuItem(title: "Petrichor Dev", action: nil, keyEquivalent: "")
-let appSubmenu = NSMenu(title: "Petrichor Dev")
-let hideItem = NSMenuItem(title: "隐藏 Petrichor Dev", action: nil, keyEquivalent: "")
-let quitItem = NSMenuItem(title: "退出 Petrichor Dev", action: nil, keyEquivalent: "")
+let appItem = NSMenuItem(title: "Rabbit Dev", action: nil, keyEquivalent: "")
+let appSubmenu = NSMenu(title: "Rabbit Dev")
+let hideItem = NSMenuItem(title: "隐藏 Rabbit Dev", action: nil, keyEquivalent: "")
+let quitItem = NSMenuItem(title: "退出 Rabbit Dev", action: nil, keyEquivalent: "")
 appSubmenu.addItem(hideItem)
 appSubmenu.addItem(quitItem)
 appItem.submenu = appSubmenu
@@ -246,12 +246,12 @@ if playbackItem.title != "Playback" || playbackItem.submenu?.title != "Playback"
     exit(1)
 }
 
-if hideItem.title != "Hide Petrichor Dev" {
+if hideItem.title != "Hide Rabbit Dev" {
     fputs("Expected app-named Hide menu item to switch to English, got \(hideItem.title)\n", stderr)
     exit(1)
 }
 
-if quitItem.title != "Quit Petrichor Dev" {
+if quitItem.title != "Quit Rabbit Dev" {
     fputs("Expected app-named Quit menu item to switch to English, got \(quitItem.title)\n", stderr)
     exit(1)
 }

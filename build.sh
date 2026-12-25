@@ -4,7 +4,7 @@
 set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_NAME="Petrichor"
+APP_NAME="Rabbit"
 CONFIGURATION="Release"
 ARCH=""
 EXPECTED_VERSION=""
@@ -20,7 +20,7 @@ GENERATE_DS_STORE=false
 usage() {
     cat <<EOF
 Usage: $0 [options]
-Build and install Petrichor in /Applications, then launch the new app.
+Build and install Rabbit in /Applications, then launch the new app.
 
   --universal          Build for both Intel and Apple Silicon
   --intel-only         Build for Intel
@@ -119,7 +119,7 @@ mkdir -p "$BUILD_DIR"
 
 build_args=(
     build
-    -project "$PROJECT_ROOT/Petrichor.xcodeproj"
+    -project "$PROJECT_ROOT/Rabbit.xcodeproj"
     -scheme "$APP_NAME"
     -configuration "$CONFIGURATION"
     -destination "generic/platform=macOS"
@@ -173,7 +173,7 @@ fi
 install_command() {
     if [ "$USE_SUDO" = true ]; then sudo "$@"; else "$@"; fi
 }
-STAGE_DIR="$(install_command mktemp -d "$INSTALL_DIR/.Petrichor-install.XXXXXX")"
+STAGE_DIR="$(install_command mktemp -d "$INSTALL_DIR/.Rabbit-install.XXXXXX")"
 REPLACE_PENDING=false
 cleanup_install() {
     local status=$?
@@ -204,14 +204,18 @@ install_command touch "$STAGE_DIR/$APP_NAME.app"
 
 # Request a normal quit so playback state and database changes are saved.
 # Never replace the bundle if the app refuses to quit or is still shutting down.
-if pgrep -x "$APP_NAME" >/dev/null; then
+# Both releases share one sandbox. Quit the previous executable on first upgrade, too.
+app_is_running() {
+    pgrep -x "$APP_NAME" >/dev/null || pgrep -x Petrichor >/dev/null
+}
+if app_is_running; then
     printf 'Quitting %s…\n' "$APP_NAME"
     osascript \
         -e 'with timeout of 30 seconds' \
         -e 'tell application id "org.Petrichor" to quit' \
         -e 'end timeout' || fail "Could not quit $APP_NAME; the installed app has not been replaced"
     remaining_seconds=30
-    while pgrep -x "$APP_NAME" >/dev/null; do
+    while app_is_running; do
         [ "$remaining_seconds" -gt 0 ] || fail "$APP_NAME is still running; the installed app has not been replaced"
         sleep 1
         remaining_seconds=$((remaining_seconds - 1))

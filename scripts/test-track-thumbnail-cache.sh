@@ -318,7 +318,7 @@ actor OrderedGate {
     }
 }
 SWIFT
-swiftc -g -parse-as-library Core/Artwork/ArtworkRequest.swift Core/Artwork/ArtworkFileCache.swift \
+swiftc -g -parse-as-library Core/Artwork/ArtworkRequest.swift Utilities/AppDataPaths.swift Core/Artwork/ArtworkFileCache.swift \
     Core/Artwork/ArtworkLoadLimiter.swift Core/Artwork/ArtworkResolver.swift Core/Artwork/TrackThumbnailCache.swift \
     Core/Metadata/ExternalArtworkResolver.swift Utilities/ImageUtils.swift "$test_dir/Regression.swift" -o "$test_dir/regression"
 "$test_dir/regression"

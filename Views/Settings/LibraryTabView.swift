@@ -277,7 +277,7 @@ struct LibraryTabView: View {
             Text("Artwork cache")
             infoButton(
                 isPresented: $showArtworkCacheInfo,
-                text: "Stores generated cover files outside the database. Petrichor trims this cache automatically when it grows past its size limit."
+                text: "Stores generated cover files outside the database. Rabbit trims this cache automatically when it grows past its size limit."
             )
 
             Spacer()
@@ -487,7 +487,7 @@ struct LibraryTabView: View {
     private func showRestartAlert() {
         let alert = NSAlert()
         alert.messageText = String(appLocalized: "Restart Required")
-        alert.informativeText = String(appLocalized: "App preferences have been reset. Please restart Petrichor for changes to take full effect.")
+        alert.informativeText = String(appLocalized: "App preferences have been reset. Please restart Rabbit for changes to take full effect.")
         alert.alertStyle = .informational
         alert.addButton(withTitle: String(appLocalized: "Quit Now"))
         alert.addButton(withTitle: String(appLocalized: "Later"))

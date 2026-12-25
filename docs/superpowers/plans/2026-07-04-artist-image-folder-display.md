@@ -888,7 +888,7 @@ Expected: exits 0.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug CODE_SIGNING_ALLOWED=NO build
 ```
 
 Expected: output ends with `** BUILD SUCCEEDED **`.

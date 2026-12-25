@@ -148,7 +148,7 @@ class MenuBarManager: NSObject {
             if statusItem.length != settings.width { statusItem.length = settings.width }
             button.image = nil
             button.toolTip = content.text
-            button.setAccessibilityLabel(content.text.map { "Petrichor, " + $0 } ?? "Petrichor")
+            button.setAccessibilityLabel(content.text.map { "Rabbit, " + $0 } ?? "Rabbit")
             if let lyricsView {
                 lyricsView.rootView = content
             } else {
@@ -164,9 +164,9 @@ class MenuBarManager: NSObject {
         lyricsView?.removeFromSuperview()
         lyricsView = nil
         button.toolTip = nil
-        button.setAccessibilityLabel("Petrichor")
+        button.setAccessibilityLabel("Rabbit")
         statusItem.length = NSStatusItem.variableLength
-        let image = NSImage(systemSymbolName: icon, accessibilityDescription: "Petrichor")
+        let image = NSImage(systemSymbolName: icon, accessibilityDescription: "Rabbit")
         image?.size = NSSize(width: 18, height: 18)
         image?.isTemplate = true
         button.image = image
@@ -254,7 +254,7 @@ class MenuBarManager: NSObject {
 
         // Show App Window
         let showWindowItem = NSMenuItem(
-            title: String(appLocalized: "Show Petrichor"),
+            title: String(appLocalized: "Show Rabbit"),
             action: #selector(showMainWindow),
             keyEquivalent: ""
         )
@@ -271,7 +271,7 @@ class MenuBarManager: NSObject {
 
         // Quit
         let quitItem = NSMenuItem(
-            title: String(appLocalized: "Quit Petrichor"),
+            title: String(appLocalized: "Quit Rabbit"),
             action: #selector(quitApp),
             keyEquivalent: ""
         )

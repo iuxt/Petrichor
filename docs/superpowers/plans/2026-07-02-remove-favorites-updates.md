@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Completely remove track favorites and Sparkle-based update checking from Petrichor.
+**Goal:** Completely remove track favorites and Sparkle-based update checking from Rabbit.
 
 **Architecture:** Add removal guard scripts first, then delete updater integration, then delete favorite UI, then delete favorite model/database state, then delete dependent smart-playlist, automation, and Last.fm paths. Finish by cleaning localization/docs and running guard scripts plus the app build.
 
@@ -14,11 +14,11 @@
 
 - Create `Scripts/test-favorites-updates-removed.sh`: regression guard for removed favorite/update hooks.
 - Modify `Application/AppDelegate.swift`: remove Sparkle startup and Dock favorite action.
-- Modify `PetrichorApp.swift`: remove app menu update command and Playback menu favorite command.
+- Modify `RabbitApp.swift`: remove app menu update command and Playback menu favorite command.
 - Modify `Views/Settings/GeneralTabView.swift`: remove automatic update setting and Sparkle import.
 - Modify `Configuration/Info.plist`: remove Sparkle keys.
-- Modify `Petrichor.xcodeproj/project.pbxproj`: remove Sparkle package, product, and framework references while preserving unrelated project edits.
-- Modify `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`: remove Sparkle pin.
+- Modify `Rabbit.xcodeproj/project.pbxproj`: remove Sparkle package, product, and framework references while preserving unrelated project edits.
+- Modify `Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`: remove Sparkle pin.
 - Modify `Utilities/DiagnosticSnapshot.swift` and `Utilities/Constants.swift`: remove removed settings and update-checking icon constants.
 - Modify `Views/Components/TrackContextMenu.swift`: remove favorite context menu actions.
 - Modify `Views/Main/PlayerView.swift`: remove the player favorite button.
@@ -59,7 +59,7 @@ run_favorite_checks() {
         Models
         Views
         Utilities
-        PetrichorApp.swift
+        RabbitApp.swift
     )
 
     local favorite_pattern='isFavorite|toggleFavorite|trackFavoriteStatusChanged|Add to Favorites|Remove from Favorites|ToggleFavoriteIntent|FavoriteButton|loveSyncEnabled|trackLoveStatusChanged|setLoveStatus|DefaultPlaylists\.favorites|sortableIsFavorite'
@@ -74,12 +74,12 @@ run_favorite_checks() {
         exit 1
     fi
 
-    if rg -n '"(Add to Favorites|Remove from Favorites|Favorites|Favorite|Is Favorite|No Favorite Songs|Sync favorites as Loved tracks|Toggle Favorite for Current Track|Tracks you favorite in Petrichor will be loved on Last\.fm|Favorites or unfavorites the current track in Petrichor\.|Mark songs as favorites to see them here)"' Resources/Localizable.xcstrings >/dev/null; then
+    if rg -n '"(Add to Favorites|Remove from Favorites|Favorites|Favorite|Is Favorite|No Favorite Songs|Sync favorites as Loved tracks|Toggle Favorite for Current Track|Tracks you favorite in Rabbit will be loved on Last\.fm|Favorites or unfavorites the current track in Rabbit\.|Mark songs as favorites to see them here)"' Resources/Localizable.xcstrings >/dev/null; then
         printf 'Favorite localization keys remain.\n' >&2
         exit 1
     fi
 
-    if rg -n 'BOOLEAN is_favorite|DefaultPlaylists\.favorites|field: "isFavorite"' README.md Views Models Managers Utilities PetrichorApp.swift \
+    if rg -n 'BOOLEAN is_favorite|DefaultPlaylists\.favorites|field: "isFavorite"' README.md Views Models Managers Utilities RabbitApp.swift \
         -g '!Managers/Database/DatabaseMigration.swift' >/dev/null; then
         printf 'Favorite docs, previews, or runtime references remain.\n' >&2
         exit 1
@@ -90,10 +90,10 @@ run_update_checks() {
     local update_pattern='Sparkle|SPUUpdater|SPUStandardUpdaterController|SPUUpdaterDelegate|updaterController|checkForUpdates|Check for Updates|automaticUpdatesEnabled|SUPublicEDKey|SUFeedURL|SUEnableAutomaticChecks|SUEnableInstallerLauncherService|sparkle-project|"identity" : "sparkle"'
 
     if rg -n "$update_pattern" \
-        Application Views Utilities PetrichorApp.swift Configuration/Info.plist Petrichor.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings >/dev/null; then
+        Application Views Utilities RabbitApp.swift Configuration/Info.plist Rabbit.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings >/dev/null; then
         printf 'Update-checking hooks or docs remain.\n' >&2
         rg -n "$update_pattern" \
-            Application Views Utilities PetrichorApp.swift Configuration/Info.plist Petrichor.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings >&2
+            Application Views Utilities RabbitApp.swift Configuration/Info.plist Rabbit.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings >&2
         exit 1
     fi
 }
@@ -165,13 +165,13 @@ Do not commit this task yet. Commit it with the first removal task once one mode
 
 **Files:**
 - Modify: `Application/AppDelegate.swift`
-- Modify: `PetrichorApp.swift`
+- Modify: `RabbitApp.swift`
 - Modify: `Views/Settings/GeneralTabView.swift`
 - Modify: `Configuration/Info.plist`
 - Modify: `Utilities/DiagnosticSnapshot.swift`
 - Modify: `Utilities/Constants.swift`
-- Modify: `Petrichor.xcodeproj/project.pbxproj`
-- Modify: `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
+- Modify: `Rabbit.xcodeproj/project.pbxproj`
+- Modify: `Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
 - Modify: `Resources/Localizable.xcstrings`
 - Modify: `README.md`
 - Modify: `ACKNOWLEDGEMENTS.md`
@@ -221,7 +221,7 @@ In `registerUserDefaultsDefaults()`, remove this entry:
 "automaticUpdatesEnabled": true,
 ```
 
-- [ ] **Step 3: Remove the app menu update command from `PetrichorApp.swift`**
+- [ ] **Step 3: Remove the app menu update command from `RabbitApp.swift`**
 
 In `appMenuCommands()`, delete this command group:
 
@@ -287,7 +287,7 @@ Delete this whole block:
     <key>SUPublicEDKey</key>
     <string>YPobXg0pi8vxrnsOk3ApMu2QF46GSFW68vwXjzuNEz4=</string>
     <key>SUFeedURL</key>
-    <string>https://kushalpandya.github.io/Petrichor/appcast.xml</string>
+    <string>https://example.org/appcast.xml</string>
     <key>SUEnableAutomaticChecks</key>
     <true/>
     <key>SUEnableInstallerLauncherService</key>
@@ -312,7 +312,7 @@ static let checkForUpdates = "square.and.arrow.down"
 
 - [ ] **Step 8: Remove Sparkle from the Xcode project file**
 
-In `Petrichor.xcodeproj/project.pbxproj`, remove these entries and list references:
+In `Rabbit.xcodeproj/project.pbxproj`, remove these entries and list references:
 
 ```text
 55D673CF2E42CEA50095A358 /* Sparkle in Frameworks */
@@ -354,7 +354,7 @@ Delete the complete `XCRemoteSwiftPackageReference "Sparkle"` block and the comp
 
 - [ ] **Step 9: Remove the Sparkle pin from `Package.resolved`**
 
-Edit `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` and remove the entire object whose identity is `sparkle`:
+Edit `Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` and remove the entire object whose identity is `sparkle`:
 
 ```json
 {
@@ -396,7 +396,7 @@ PY
 In `README.md`, remove these lines:
 
 ```markdown
-- ~~Automatic in-app updates~~ (✅ [v1.0.0](https://github.com/kushalpandya/Petrichor/releases/tag/v1.0.0) )
+- ~~Automatic in-app updates~~ (✅ [v1.0.0](https://github.com/iuxt/Rabbit/releases) )
 - [Sparkle](https://github.com/sparkle-project/Sparkle)
 - Core dependencies (SFBAudioEngine, GRDB, Sparkle) are licensed under MIT
     - To check for and install app updates.
@@ -448,7 +448,7 @@ Resources/Localizable.xcstrings: OK
 Run:
 
 ```bash
-git add Scripts/test-favorites-updates-removed.sh Application/AppDelegate.swift PetrichorApp.swift Views/Settings/GeneralTabView.swift Configuration/Info.plist Utilities/DiagnosticSnapshot.swift Utilities/Constants.swift Petrichor.xcodeproj/project.pbxproj Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved Resources/Localizable.xcstrings README.md ACKNOWLEDGEMENTS.md
+git add Scripts/test-favorites-updates-removed.sh Application/AppDelegate.swift RabbitApp.swift Views/Settings/GeneralTabView.swift Configuration/Info.plist Utilities/DiagnosticSnapshot.swift Utilities/Constants.swift Rabbit.xcodeproj/project.pbxproj Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved Resources/Localizable.xcstrings README.md ACKNOWLEDGEMENTS.md
 git commit -m "refactor: remove update checking"
 ```
 
@@ -456,7 +456,7 @@ git commit -m "refactor: remove update checking"
 
 **Files:**
 - Modify: `Application/AppDelegate.swift`
-- Modify: `PetrichorApp.swift`
+- Modify: `RabbitApp.swift`
 - Modify: `Views/Components/TrackContextMenu.swift`
 - Modify: `Views/Main/PlayerView.swift`
 - Modify: `Views/Components/TrackViews/TrackTableView.swift`
@@ -470,10 +470,10 @@ git commit -m "refactor: remove update checking"
 Run:
 
 ```bash
-rg -n 'FavoriteButton|Add to Favorites|Remove from Favorites|trackFavoriteStatusChanged|sortableIsFavorite|DefaultPlaylists\.favorites|field: "isFavorite"' Application PetrichorApp.swift Views -g '*.swift'
+rg -n 'FavoriteButton|Add to Favorites|Remove from Favorites|trackFavoriteStatusChanged|sortableIsFavorite|DefaultPlaylists\.favorites|field: "isFavorite"' Application RabbitApp.swift Views -g '*.swift'
 ```
 
-Expected: FAIL by printing matches in `Application/AppDelegate.swift`, `PetrichorApp.swift`, `TrackContextMenu.swift`, `PlayerView.swift`, `TrackTableView.swift`, `PlaylistDetailView.swift`, and `PlaylistSidebarView.swift`.
+Expected: FAIL by printing matches in `Application/AppDelegate.swift`, `RabbitApp.swift`, `TrackContextMenu.swift`, `PlayerView.swift`, `TrackTableView.swift`, `PlaylistDetailView.swift`, and `PlaylistSidebarView.swift`.
 
 - [ ] **Step 2: Remove favorite action from the Dock menu**
 
@@ -507,7 +507,7 @@ private func toggleFavorite() {
 
 - [ ] **Step 3: Remove favorite command from the Playback menu**
 
-In `PetrichorApp.swift`, change `playbackMenuCommands()` so the first part is:
+In `RabbitApp.swift`, change `playbackMenuCommands()` so the first part is:
 
 ```swift
 CommandMenu("Playback") {
@@ -742,7 +742,7 @@ In `Views/Playlists/PlaylistSidebarView.swift`, remove the favorite smart playli
 Run:
 
 ```bash
-if rg -n 'FavoriteButton|Add to Favorites|Remove from Favorites|trackFavoriteStatusChanged|sortableIsFavorite|DefaultPlaylists\.favorites|field: "isFavorite"' Application PetrichorApp.swift Views -g '*.swift'; then
+if rg -n 'FavoriteButton|Add to Favorites|Remove from Favorites|trackFavoriteStatusChanged|sortableIsFavorite|DefaultPlaylists\.favorites|field: "isFavorite"' Application RabbitApp.swift Views -g '*.swift'; then
     exit 1
 fi
 ```
@@ -754,7 +754,7 @@ Expected: no output and exit code 0.
 Run:
 
 ```bash
-git add Application/AppDelegate.swift PetrichorApp.swift Views/Components/TrackContextMenu.swift Views/Main/PlayerView.swift Views/Components/TrackViews/TrackTableView.swift Views/Components/TrackViews/TrackTableOptionsDropdown.swift Views/Main/TrackDetailView.swift Views/Playlists/PlaylistDetailView.swift Views/Playlists/PlaylistSidebarView.swift
+git add Application/AppDelegate.swift RabbitApp.swift Views/Components/TrackContextMenu.swift Views/Main/PlayerView.swift Views/Components/TrackViews/TrackTableView.swift Views/Components/TrackViews/TrackTableOptionsDropdown.swift Views/Main/TrackDetailView.swift Views/Playlists/PlaylistDetailView.swift Views/Playlists/PlaylistSidebarView.swift
 git commit -m "refactor: remove favorite UI"
 ```
 
@@ -1142,7 +1142,7 @@ Toggle(isOn: $loveSyncEnabled) {
         }
         .buttonStyle(.plain)
         .popover(isPresented: $showLoveSyncInfo, arrowEdge: .trailing) {
-            Text("Tracks you favorite in Petrichor will be loved on Last.fm. Loved tracks on Last.fm won't sync back to Petrichor.")
+            Text("Tracks you favorite in Rabbit will be loved on Last.fm. Loved tracks on Last.fm won't sync back to Rabbit.")
                 .font(.system(size: 12))
                 .padding(10)
                 .frame(width: 220)
@@ -1268,7 +1268,7 @@ In `Managers/Automation/AutomationIntents.swift`, remove the entire `ToggleFavor
 ```swift
 struct ToggleFavoriteIntent: AppIntent {
     static var title: LocalizedStringResource = "Toggle Favorite for Current Track"
-    static var description = IntentDescription("Favorites or unfavorites the current track in Petrichor.")
+    static var description = IntentDescription("Favorites or unfavorites the current track in Rabbit.")
     static var openAppWhenRun = false
 
     @MainActor
@@ -1402,14 +1402,14 @@ for key in [
     "Add to Favorites",
     "Favorite",
     "Favorites",
-    "Favorites or unfavorites the current track in Petrichor.",
+    "Favorites or unfavorites the current track in Rabbit.",
     "Is Favorite",
     "Mark songs as favorites to see them here",
     "No Favorite Songs",
     "Remove from Favorites",
     "Sync favorites as Loved tracks",
     "Toggle Favorite for Current Track",
-    "Tracks you favorite in Petrichor will be loved on Last.fm. Loved tracks on Last.fm won't sync back to Petrichor.",
+    "Tracks you favorite in Rabbit will be loved on Last.fm. Loved tracks on Last.fm won't sync back to Rabbit.",
 ]:
     data["strings"].pop(key, None)
 path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n")
@@ -1497,7 +1497,7 @@ Localization format specifier checks passed
 Run:
 
 ```bash
-xcodebuild -resolvePackageDependencies -project Petrichor.xcodeproj -scheme Petrichor
+xcodebuild -resolvePackageDependencies -project Rabbit.xcodeproj -scheme Rabbit
 ```
 
 Expected: output includes:
@@ -1513,7 +1513,7 @@ and no Sparkle package in the resolved package list.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: output ends with:
@@ -1528,7 +1528,7 @@ Run:
 
 ```bash
 rg -n -i 'favorite|favorites|is_favorite|Sparkle|Check for Updates|automaticUpdatesEnabled|loveSyncEnabled' \
-    Application Managers Models Views Utilities PetrichorApp.swift Configuration README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings \
+    Application Managers Models Views Utilities RabbitApp.swift Configuration README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings \
     -g '!Managers/Database/DatabaseMigration.swift'
 ```
 

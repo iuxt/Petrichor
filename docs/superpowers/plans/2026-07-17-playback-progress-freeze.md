@@ -11,7 +11,7 @@
 ## Global Constraints
 
 - Keep playback, progress publication, and UI-facing state on `@MainActor`.
-- The fallback affects display progress, synchronized lyrics, and Petrichor's Now Playing time only; it must not seek, change the queue, change engine state, or decide track completion.
+- The fallback affects display progress, synchronized lyrics, and Rabbit's Now Playing time only; it must not seek, change the queue, change engine state, or decide track completion.
 - Reset fallback state on manual play, gapless advance, seek, stop, restoration, media-engine reload, and current-track trash workflows.
 - Do not modify audio files, add runtime network music services, or change library and playlist storage.
 - Preserve the existing classic-engine stale-state recovery in `shouldPublishProgressSample`.
@@ -606,7 +606,7 @@ Expected: all commands exit 0 with their respective `checks passed` messages.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: exit 0 with `** BUILD SUCCEEDED **`.
@@ -630,7 +630,7 @@ Expected: the diff contains only timer resolution, logging, lifecycle resets, an
 
 **Files:**
 - Create: `Scripts/test-crescendo-version.sh`
-- Modify: `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
+- Modify: `Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`
 
 **Interfaces:**
 - Consumes: the existing `upToNextMajorVersion` CrescendoKit requirement with minimum version 1.0.0.
@@ -649,7 +649,7 @@ import json
 from pathlib import Path
 
 resolved = json.loads(
-    Path("Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text()
+    Path("Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved").read_text()
 )
 pin = next((pin for pin in resolved["pins"] if pin["identity"] == "crescendokit"), None)
 if pin is None:
@@ -692,7 +692,7 @@ Expected: exit 1 with `CrescendoKit must be pinned to 1.1.1; found 1.0.0.`
 
 - [ ] **Step 3: Update the resolved pin**
 
-In `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`, change only the CrescendoKit state:
+In `Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved`, change only the CrescendoKit state:
 
 ```json
 "state" : {
@@ -701,7 +701,7 @@ In `Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolve
 }
 ```
 
-Do not change `Petrichor.xcodeproj/project.pbxproj`; its existing `upToNextMajorVersion` requirement already accepts 1.1.1.
+Do not change `Rabbit.xcodeproj/project.pbxproj`; its existing `upToNextMajorVersion` requirement already accepts 1.1.1.
 
 - [ ] **Step 4: Run the dependency test and resolve packages**
 
@@ -709,7 +709,7 @@ Run:
 
 ```bash
 Scripts/test-crescendo-version.sh
-xcodebuild -resolvePackageDependencies -project Petrichor.xcodeproj -scheme Petrichor
+xcodebuild -resolvePackageDependencies -project Rabbit.xcodeproj -scheme Rabbit
 ```
 
 Expected:
@@ -738,7 +738,7 @@ Expected: every script exits 0. If a pre-existing unrelated script fails, captur
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: exit 0 with `** BUILD SUCCEEDED **`, with the resolved-package section showing CrescendoKit 1.1.1.
@@ -757,7 +757,7 @@ git diff HEAD~2 -- \
   Scripts/test-playback-progress-resolver.sh \
   Scripts/test-playback-progress-state-race.sh \
   Scripts/test-crescendo-version.sh \
-  Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+  Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 ```
 
 Expected: no whitespace errors and no changes outside the six implementation/test/dependency files.
@@ -767,7 +767,7 @@ Expected: no whitespace errors and no changes outside the six implementation/tes
 ```bash
 git add \
   Scripts/test-crescendo-version.sh \
-  Petrichor.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
+  Rabbit.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved
 git commit -m "fix(playback): update CrescendoKit to 1.1.1"
 ```
 

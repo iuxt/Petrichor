@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-cue-library.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-cue-library.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 # Compile the real metadata projection and CUE preparation with an in-memory
 # metadata reader. No user library, network or audio output is involved.

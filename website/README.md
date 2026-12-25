@@ -1,6 +1,6 @@
-# Petrichor 官网
+# Rabbit 官网
 
-使用 Hugo 构建的中文产品介绍页，部署到 <https://iuxt.github.io/Petrichor/>。
+使用 Hugo 构建的中文产品介绍页，部署到 <https://iuxt.github.io/Rabbit/>。
 
 ## 本地预览
 

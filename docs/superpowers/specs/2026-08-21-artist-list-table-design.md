@@ -51,7 +51,7 @@ Add `Scripts/test-artist-list-table.sh` source checks verifying:
 - The artist table declares Artist/Songs columns with a localized comparator and a double-click primary action.
 - The header's ascending/descending toggle is gone.
 
-Run the new check and build the Petrichor scheme with `CODE_SIGNING_ALLOWED=NO` (no signing certificate on this machine).
+Run the new check and build the Rabbit scheme with `CODE_SIGNING_ALLOWED=NO` (no signing certificate on this machine).
 
 ## Out of Scope
 

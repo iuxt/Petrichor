@@ -207,19 +207,21 @@ final class PlaylistFileStore {
         return content
     }
 
-    private static let identityPrefix = "#PETRICHOR-ID:"
+    private static let identityPrefix = "#RABBIT-ID:"
+
+    private static let identityPrefixes = [identityPrefix, "#PETRICHOR-ID:"]
 
     private static func persistedID(in content: String) -> UUID? {
         content.components(separatedBy: .newlines).lazy.compactMap { line -> UUID? in
-            guard line.hasPrefix(identityPrefix) else { return nil }
-            return UUID(uuidString: String(line.dropFirst(identityPrefix.count)).trimmingCharacters(in: .whitespaces))
+            guard let prefix = identityPrefixes.first(where: { line.hasPrefix($0) }) else { return nil }
+            return UUID(uuidString: String(line.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces))
         }.first
     }
 
     private static func content(_ content: String, preservingID id: UUID) -> String {
         if persistedID(in: content) == id { return content }
-        let lines = content.components(separatedBy: .newlines).filter {
-            !$0.isEmpty && !$0.hasPrefix(identityPrefix)
+        let lines = content.components(separatedBy: .newlines).filter { line in
+            !line.isEmpty && !identityPrefixes.contains(where: { line.hasPrefix($0) })
         }
         return (["#EXTM3U", identityPrefix + id.uuidString] + lines.filter { $0 != "#EXTM3U" })
             .joined(separator: "\r\n") + "\r\n"

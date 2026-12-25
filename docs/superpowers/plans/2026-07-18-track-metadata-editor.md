@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add a localized single-track and batch metadata editor that reads tags from audio files, writes only explicitly changed fields, verifies every write, refreshes Petrichor from the verified file values, and restores an edited current track to its exact playing or paused state.
+**Goal:** Add a localized single-track and batch metadata editor that reads tags from audio files, writes only explicitly changed fields, verifies every write, refreshes Rabbit from the verified file values, and restores an edited current track to its exact playing or paused state.
 
 **Architecture:** Keep editable tag values and batch-patch semantics in Foundation-only value types. Put file access behind an actor, using a selective CXXTagLib bridge for verified ID3 carriers and SFBAudioEngine for native non-ID3 formats, then pass verified snapshots through a narrow database reindex operation. A `@MainActor` view model owns the sequential batch transaction, coordinates playback suspension/restoration, and updates library and playlist caches. Present one SwiftUI sheet from the existing main-window notification route.
 
@@ -45,7 +45,7 @@ Create `Scripts/test-track-metadata-edit-model.sh`:
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-metadata-model.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-metadata-model.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cp "$ROOT_DIR/Core/Metadata/TrackMetadataEditModel.swift" "$TMP_DIR/TrackMetadataEditModel.swift"
@@ -821,7 +821,7 @@ Run:
 ```bash
 Scripts/test-track-metadata-edit-model.sh
 Scripts/test-track-metadata-file-service.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: both scripts print their pass messages and `xcodebuild` ends with `** BUILD SUCCEEDED **`.
@@ -1066,7 +1066,7 @@ Run:
 Scripts/test-track-metadata-edit-model.sh
 Scripts/test-track-metadata-file-service.sh
 Scripts/test-track-metadata-reindex.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: all scripts pass and the build succeeds.
@@ -1406,7 +1406,7 @@ Scripts/test-track-metadata-playback-restore.sh
 for script in Scripts/test-*playback*.sh; do
     "$script"
 done
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: the new check and all existing playback checks pass; build succeeds.
@@ -1612,7 +1612,7 @@ Run:
 Scripts/test-track-metadata-editor-orchestration.sh
 Scripts/test-track-metadata-edit-model.sh
 Scripts/test-track-metadata-playback-restore.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: all checks pass and the build succeeds.
@@ -1859,7 +1859,7 @@ Run:
 
 ```bash
 Scripts/test-track-metadata-editor-ui.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: the UI check passes and the app builds.
@@ -2045,7 +2045,7 @@ Run:
 ```bash
 Scripts/test-track-metadata-editor-entry-points.sh
 Scripts/test-localization-format-specifiers.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected:
@@ -2107,10 +2107,10 @@ Run:
 
 ```bash
 xcodebuild \
-    -project Petrichor.xcodeproj \
-    -scheme Petrichor \
+    -project Rabbit.xcodeproj \
+    -scheme Rabbit \
     -configuration Debug \
-    -derivedDataPath /tmp/PetrichorMetadataEditorDerivedData \
+    -derivedDataPath /tmp/RabbitMetadataEditorDerivedData \
     build
 ```
 
@@ -2121,7 +2121,7 @@ Expected: `** BUILD SUCCEEDED **`.
 If `ffmpeg` is available, create a temporary fixture folder outside the user's library:
 
 ```bash
-FIXTURE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-metadata-fixtures.XXXXXX")"
+FIXTURE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-metadata-fixtures.XXXXXX")"
 ffmpeg -f lavfi -i anullsrc=r=44100:cl=stereo -t 3 \
     -metadata title="Original Title" \
     -metadata artist="Original Artist" \
@@ -2152,7 +2152,7 @@ If an optional encoder such as `libvorbis` or `libopus` is unavailable, retain t
 
 - [ ] **Step 5: Perform manual single and batch acceptance checks**
 
-Add only the disposable fixture folder to Petrichor and verify:
+Add only the disposable fixture folder to Rabbit and verify:
 
 1. Single-track and player right-click menus show `Edit Track Info...`.
 2. Opening shows tags from the file, not stale database values.

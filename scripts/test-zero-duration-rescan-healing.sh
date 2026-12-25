@@ -26,7 +26,7 @@ require_pattern "$PROCESSING" \
     'hardRefresh \|\| HelperUtils\.needsMetadataHealing\(existingFullTrack\.duration\)[\s\S]*?if let cached = modificationDates\[fileURL\]' \
     'processFile must force a metadata re-parse for zero-duration records before the mtime skip.'
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-duration-healing.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-duration-healing.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cat >"$TMP_DIR/Stubs.swift" <<'SWIFT'

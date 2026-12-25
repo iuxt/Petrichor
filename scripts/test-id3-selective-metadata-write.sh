@@ -19,7 +19,7 @@ fi
 TAGLIB_SOURCE="${CXXTAGLIB_SOURCE_DIR:-}"
 TAGLIB_OBJECT="${CXXTAGLIB_OBJECT:-}"
 
-for derived in "${PETRICHOR_DERIVED_DATA:-}" "$HOME"/Library/Developer/Xcode/DerivedData/Petrichor-*; do
+for derived in "${RABBIT_DERIVED_DATA:-}" "$HOME"/Library/Developer/Xcode/DerivedData/Rabbit-*; do
     [[ -n "$derived" && -d "$derived/SourcePackages/checkouts/CXXTagLib" && -f "$derived/Build/Products/Debug/taglib.o" ]] || continue
     TAGLIB_SOURCE="${TAGLIB_SOURCE:-$derived/SourcePackages/checkouts/CXXTagLib}"
     TAGLIB_OBJECT="${TAGLIB_OBJECT:-$derived/Build/Products/Debug/taglib.o}"
@@ -28,8 +28,8 @@ done
 
 if [[ -z "$TAGLIB_SOURCE" ]]; then
     for candidate in \
-        /tmp/PetrichorID3DerivedData/SourcePackages/checkouts/CXXTagLib \
-        /tmp/PetrichorMetadataEditorDerivedDataFinal/SourcePackages/checkouts/CXXTagLib
+        /tmp/RabbitID3DerivedData/SourcePackages/checkouts/CXXTagLib \
+        /tmp/RabbitMetadataEditorDerivedDataFinal/SourcePackages/checkouts/CXXTagLib
     do
         if [[ -d "$candidate" ]]; then
             TAGLIB_SOURCE="$candidate"
@@ -40,8 +40,8 @@ fi
 
 if [[ -z "$TAGLIB_OBJECT" ]]; then
     for candidate in \
-        /tmp/PetrichorID3DerivedData/Build/Products/Debug/taglib.o \
-        /tmp/PetrichorMetadataEditorDerivedDataFinal/Build/Products/Debug/taglib.o
+        /tmp/RabbitID3DerivedData/Build/Products/Debug/taglib.o \
+        /tmp/RabbitMetadataEditorDerivedDataFinal/Build/Products/Debug/taglib.o
     do
         if [[ -f "$candidate" ]]; then
             TAGLIB_OBJECT="$candidate"
@@ -56,7 +56,7 @@ if [[ ! -d "$TAGLIB_SOURCE" || ! -f "$TAGLIB_OBJECT" ]]; then
     exit 1
 fi
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-id3-selective.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-id3-selective.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 "$FFMPEG" -hide_banner -loglevel error -f lavfi \
@@ -230,7 +230,7 @@ static void seedFrames(Tag *tag)
     tag->addFrame(back);
 
     auto *custom = new UserTextIdentificationFrame(String::UTF8);
-    custom->setDescription(String("X-PETRICHOR-UNKNOWN", String::UTF8));
+    custom->setDescription(String("X-RABBIT-UNKNOWN", String::UTF8));
     StringList customValues;
     customValues.append(String("custom-one", String::UTF8));
     customValues.append(String("custom-two", String::UTF8));
@@ -238,12 +238,12 @@ static void seedFrames(Tag *tag)
     tag->addFrame(custom);
 
     auto *privateFrame = new PrivateFrame();
-    privateFrame->setOwner(String("petrichor.example/private", String::UTF8));
+    privateFrame->setOwner(String("rabbit.example/private", String::UTF8));
     privateFrame->setData(bytes("private-binary-payload"));
     tag->addFrame(privateFrame);
 
     tag->addFrame(new UniqueFileIdentifierFrame(
-        String("petrichor.example/owner", String::UTF8),
+        String("rabbit.example/owner", String::UTF8),
         bytes("stable-identifier")
     ));
 }

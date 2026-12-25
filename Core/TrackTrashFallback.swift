@@ -1,7 +1,7 @@
 import Foundation
 
 enum TrackTrashFallback {
-    static let appTrashFolderName = "Petrichor"
+    static let appTrashFolderName = "Rabbit"
 
     static func fallbackURL(for originalURL: URL, trashDirectory: URL, fileManager: FileManager = .default) -> URL {
         let appTrashDirectory = trashDirectory.appendingPathComponent(appTrashFolderName, isDirectory: true)

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Add offline `.ksc` sidecar loading and smooth per-grapheme karaoke highlighting to every Petrichor lyrics surface.
+**Goal:** Add offline `.ksc` sidecar loading and smooth per-grapheme karaoke highlighting to every Rabbit lyrics surface.
 
 **Architecture:** Extend `LyricLine` with optional timing segments, parse KSC into that shared model, and move external sidecar loading into a Foundation-only unit. A pure timing layer and one focused AppKit-backed SwiftUI component provide 30 FPS local interpolation and glyph clipping without increasing the global playback timer frequency; existing LRC/SRT and line-level views remain the fallback.
 
@@ -1131,7 +1131,7 @@ Run:
 Scripts/test-karaoke-lyrics-rendering.sh
 Scripts/test-track-lyrics-highlight-transition.sh
 Scripts/test-karaoke-timing.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: all scripts pass and the build ends with `** BUILD SUCCEEDED **`.
@@ -1255,7 +1255,7 @@ Run:
 ```bash
 Scripts/test-desktop-lyrics-line-selection.sh
 Scripts/test-karaoke-lyrics-rendering.sh
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: both scripts pass and the build ends with `** BUILD SUCCEEDED **`.
@@ -1343,7 +1343,7 @@ Expected: every repository shell check exits 0. If an unrelated pre-existing che
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: `** BUILD SUCCEEDED **` with no new warnings from the changed files.

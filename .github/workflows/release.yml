@@ -49,14 +49,14 @@ jobs:
           set -euo pipefail
 
           {
-            printf 'Petrichor %s\n\n' "$VERSION"
+            printf 'Rabbit %s\n\n' "$VERSION"
             printf 'The DMG is unsigned. The app is ad-hoc signed for App Sandbox and is not notarized.\n\n首次升级到沙盒版时，若旧的文件夹授权失效，请重新选择音乐目录。\n\n'
             printf '## 安装与首次打开\n\n'
-            printf '将 Petrichor 拖入“应用程序”目录。如果提示“Petrichor 已损坏，无法打开”或无法验证开发者，确认下载来源可信后，在“终端”中运行：\n\n'
+            printf '将 Rabbit 拖入“应用程序”目录。如果提示“Rabbit 已损坏，无法打开”或无法验证开发者，确认下载来源可信后，在“终端”中运行：\n\n'
             printf '```bash\n'
-            printf 'sudo xattr -r -d com.apple.quarantine /Applications/Petrichor.app\n'
+            printf 'sudo xattr -r -d com.apple.quarantine /Applications/Rabbit.app\n'
             printf '```\n\n'
-            printf '按提示输入 Mac 管理员密码（输入时不会显示字符），完成后重新打开 Petrichor。此命令会移除该应用的下载隔离属性；如果安装在其他位置，请替换命令中的应用路径。\n\n'
+            printf '按提示输入 Mac 管理员密码（输入时不会显示字符），完成后重新打开 Rabbit。此命令会移除该应用的下载隔离属性；如果安装在其他位置，请替换命令中的应用路径。\n\n'
             printf 'SHA256 checksums:\n\n'
             printf '```text\n'
             cat "$DMG_PATH.sha256"
@@ -81,13 +81,13 @@ jobs:
           if gh release view "$VERSION" >/dev/null 2>&1; then
             gh release upload "$VERSION" "${assets[@]}" --clobber
             gh release edit "$VERSION" \
-              --title "Petrichor $VERSION" \
+              --title "Rabbit $VERSION" \
               --notes-file release-notes.md \
               --target "$GITHUB_SHA" \
               --draft=false
           else
             gh release create "$VERSION" "${assets[@]}" \
               --target "$GITHUB_SHA" \
-              --title "Petrichor $VERSION" \
+              --title "Rabbit $VERSION" \
               --notes-file release-notes.md
           fi

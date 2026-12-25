@@ -552,7 +552,7 @@ if "clearPendingPlaybackRestore(matching: originatingEntryId)" not in unexpected
     )
 PY
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-metadata-suspension.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-metadata-suspension.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cat >"$TMP_DIR/main.swift" <<'SWIFT'

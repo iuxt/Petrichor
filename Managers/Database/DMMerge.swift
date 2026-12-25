@@ -178,7 +178,7 @@ extension DatabaseManager {
         let oldKeys = try keys.fetchSet(db)
         try db.execute(sql: """
             UPDATE tracks SET album = ?,
-                duplicate_key = petrichor_duplicate_key(title, artist, ?, year, duration)
+                duplicate_key = rabbit_duplicate_key(title, artist, ?, year, duration)
             WHERE album_id = ? AND album IS NOT ?
             """, arguments: [canonicalTitle, canonicalTitle, winnerId, canonicalTitle])
         try refreshDuplicateGroups(keys: oldKeys.union(keys.fetchSet(db)), in: db, returningTracks: false)

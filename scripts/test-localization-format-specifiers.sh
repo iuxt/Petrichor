@@ -40,14 +40,14 @@ require_pattern 'Locale\(identifier: "zh-Hans"\)' \
     'Utilities/LocalizationSettings.swift' \
     'LocalizationSettings must map Simplified Chinese to the zh-Hans locale.'
 require_pattern '@StateObject private var localizationSettings' \
-    'PetrichorApp.swift' \
-    'PetrichorApp must own LocalizationSettings at the root.'
+    'RabbitApp.swift' \
+    'RabbitApp must own LocalizationSettings at the root.'
 require_pattern '\.environmentObject\(localizationSettings\)' \
-    'PetrichorApp.swift' \
-    'PetrichorApp must inject LocalizationSettings into SwiftUI.'
+    'RabbitApp.swift' \
+    'RabbitApp must inject LocalizationSettings into SwiftUI.'
 require_pattern '\.environment\(\\\.locale, localizationSettings\.locale\)' \
-    'PetrichorApp.swift' \
-    'PetrichorApp must inject the selected locale into SwiftUI.'
+    'RabbitApp.swift' \
+    'RabbitApp must inject the selected locale into SwiftUI.'
 require_pattern '@EnvironmentObject private var localizationSettings: LocalizationSettings' \
     'Views/Settings/AppearanceTabView.swift' \
     'Appearance settings must use the shared LocalizationSettings object.'

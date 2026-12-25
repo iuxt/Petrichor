@@ -59,10 +59,16 @@ struct AboutTabView: View {
                 .font(.subheadline)
                 .foregroundColor(.secondary)
 
-            Text(About.appSubtitle)
+            Text("An offline macOS music player")
                 .font(.body)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
+
+            if let copyright = Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String {
+                Text(verbatim: copyright)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
@@ -128,12 +134,7 @@ struct AboutTabView: View {
                 icon: "folder",
                 title: "App Data",
                 action: {
-                    let appDataURL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-                        .appendingPathComponent(Bundle.main.bundleIdentifier ?? About.bundleIdentifier)
-                    
-                    if let url = appDataURL {
-                        NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: url.path)
-                    }
+                    NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: AppDataPaths.current.directory.path)
                 },
                 tooltip: "Show app data directory in Finder"
             )

@@ -5,11 +5,11 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 fixture="$tmpdir/project with spaces"
-mkdir -p "$fixture"/{scripts,Petrichor.xcodeproj,Utilities,website} "$tmpdir/bin" "$tmpdir/Applications"
+mkdir -p "$fixture"/{scripts,Rabbit.xcodeproj,Utilities,website} "$tmpdir/bin" "$tmpdir/Applications"
 cp "$repo_root/build.sh" "$fixture/build.sh"
 cp "$repo_root/scripts/version.py" "$fixture/scripts/"
 printf '1.2.3\n' > "$fixture/VERSION"
-printf 'MARKETING_VERSION = 1.2.3;\nMARKETING_VERSION = 1.2.3;\n' > "$fixture/Petrichor.xcodeproj/project.pbxproj"
+printf 'MARKETING_VERSION = 1.2.3;\nMARKETING_VERSION = 1.2.3;\n' > "$fixture/Rabbit.xcodeproj/project.pbxproj"
 printf 'static let appVersion = "1.2.3"\n' > "$fixture/Utilities/Constants.swift"
 printf "[params]\nversion = '1.2.3'\n" > "$fixture/website/hugo.toml"
 export MOCK_ARGS="$tmpdir/build-args"
@@ -28,21 +28,21 @@ while [ "$#" -gt 0 ]; do
     if [ "$1" = -derivedDataPath ]; then derived_data="$2"; shift; fi
     shift
 done
-app="$derived_data/Build/Products/Release/Petrichor.app"
+app="$derived_data/Build/Products/Release/Rabbit.app"
 mkdir -p "$app/Contents/MacOS"
-printf '#!/bin/bash\nexit 0\n' > "$app/Contents/MacOS/Petrichor"
-chmod +x "$app/Contents/MacOS/Petrichor"
+printf '#!/bin/bash\nexit 0\n' > "$app/Contents/MacOS/Rabbit"
+chmod +x "$app/Contents/MacOS/Rabbit"
 printf 'new version\n' > "$app/version"
 /usr/bin/xattr -w com.apple.quarantine 0081 "$app"
-/usr/bin/xattr -w com.apple.quarantine 0081 "$app/Contents/MacOS/Petrichor"
-/usr/bin/xattr -w org.Petrichor.test keep "$app"
+/usr/bin/xattr -w com.apple.quarantine 0081 "$app/Contents/MacOS/Rabbit"
+/usr/bin/xattr -w org.Rabbit.test keep "$app"
 # An incremental Xcode build can update resources without touching the bundle.
 touch -t 202001010000 "$app"
 SH
 
 cat > "$tmpdir/bin/ditto" <<'SH'
 #!/bin/bash
-if [ "${MOCK_COPY_FAIL:-false}" = true ] && [[ "$2" == */.Petrichor-install.*/* ]]; then exit 43; fi
+if [ "${MOCK_COPY_FAIL:-false}" = true ] && [[ "$2" == */.Rabbit-install.*/* ]]; then exit 43; fi
 /bin/cp -pR "$1" "$2"
 SH
 
@@ -52,7 +52,7 @@ if [[ "$2" == */previous.app ]]; then
     [ ! -f "$MOCK_RUNNING" ] || exit 47
     printf 'backup\n' >> "$MOCK_EVENTS"
 fi
-if [[ "$1" == */.Petrichor-install.*/Petrichor.app ]]; then
+if [[ "$1" == */.Rabbit-install.*/Rabbit.app ]]; then
     [ ! -f "$MOCK_RUNNING" ] || exit 47
     printf 'replace\n' >> "$MOCK_EVENTS"
     if [ "${MOCK_REPLACE_FAIL:-false}" = true ]; then exit 44; fi
@@ -62,7 +62,7 @@ SH
 
 cat > "$tmpdir/bin/pgrep" <<'SH'
 #!/bin/bash
-[ "$1" = -x ] && [ "$2" = Petrichor ] || exit 48
+[ "$1" = -x ] && [ "$2" = "${MOCK_PROCESS_NAME:-Rabbit}" ] || exit 48
 if [ -f "$MOCK_QUIT_DELAY" ]; then
     remaining=$(cat "$MOCK_QUIT_DELAY")
     if [ "$remaining" -eq 0 ]; then
@@ -102,10 +102,10 @@ printf 'launch\n' >> "$MOCK_EVENTS"
 [ ! -f "$MOCK_RUNNING" ] || exit 50
 [ "$(cat "$1/version")" = 'new version' ] || exit 51
 if /usr/bin/xattr -p com.apple.quarantine "$1" >/dev/null 2>&1 ||
-    /usr/bin/xattr -p com.apple.quarantine "$1/Contents/MacOS/Petrichor" >/dev/null 2>&1; then
+    /usr/bin/xattr -p com.apple.quarantine "$1/Contents/MacOS/Rabbit" >/dev/null 2>&1; then
     exit 56
 fi
-[ "$(/usr/bin/xattr -p org.Petrichor.test "$1")" = keep ] || exit 57
+[ "$(/usr/bin/xattr -p org.Rabbit.test "$1")" = keep ] || exit 57
 if [ "${MOCK_LAUNCH_FAIL:-false}" = true ]; then exit 52; fi
 SH
 
@@ -118,7 +118,7 @@ done
 chmod +x "$tmpdir/bin/"*
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
-target="$tmpdir/Applications/Petrichor.app"
+target="$tmpdir/Applications/Rabbit.app"
 run_build() {
     : > "$MOCK_EVENTS"
     # Call from outside the repository, with spaces in both project and install paths.
@@ -136,7 +136,7 @@ assert_old_app() {
     [ -f "$target/obsolete-file" ] || fail "Previous app was modified"
 }
 assert_no_staging() {
-    [ -z "$(find "$tmpdir/Applications" -name '.Petrichor-install.*' -print)" ] || fail "Install staging was not cleaned up"
+    [ -z "$(find "$tmpdir/Applications" -name '.Rabbit-install.*' -print)" ] || fail "Install staging was not cleaned up"
 }
 
 # Fail at Xcode before the default invocation can touch the real /Applications.
@@ -156,13 +156,13 @@ assert_no_staging
 [ "$(cat "$MOCK_EVENTS")" = $'quit\nbackup\nreplace\nquarantine\nlaunch' ] || fail "Expected quit → replace → clear quarantine → launch order"
 
 seed_old_app
-MOCK_DELAY_QUIT=true run_build
+MOCK_PROCESS_NAME=Petrichor MOCK_DELAY_QUIT=true run_build
 [ "$(cat "$MOCK_EVENTS")" = $'quit\nstopped\nbackup\nreplace\nquarantine\nlaunch' ] || fail "Replacement did not wait for shutdown"
 assert_no_staging
 
 rm -rf "$target"
 run_build --universal --version 1.2.3
-[ -x "$target/Contents/MacOS/Petrichor" ] || fail "First installation failed"
+[ -x "$target/Contents/MacOS/Rabbit" ] || fail "First installation failed"
 rg -Fx 'ARCHS=x86_64 arm64' "$MOCK_ARGS" >/dev/null || fail "Universal architectures missing"
 assert_no_staging
 [ "$(cat "$MOCK_EVENTS")" = $'replace\nquarantine\nlaunch' ] || fail "First installation must clear quarantine and launch without requesting quit"

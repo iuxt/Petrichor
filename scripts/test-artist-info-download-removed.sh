@@ -14,7 +14,7 @@ for removed_file in "Views/Components/ArtistImageSheet.swift"; do
 done
 
 if rg -n "ArtistBioManager|artistInfoFetchEnabled|fetchMissingArtistImages|searchAllImages|Fetch artist image and bio|Automatically download artist photos and bios|Update image|Choose Artist Image|Searching for images" \
-    Managers Views Models Core Resources PetrichorApp.swift >/dev/null
+    Managers Views Models Core Resources RabbitApp.swift >/dev/null
 then
     printf 'Artist image/bio download wiring or UI text is still present.\n' >&2
     exit 1

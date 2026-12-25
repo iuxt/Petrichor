@@ -55,7 +55,7 @@ if [[ ! -f "$ALBUM_AGGREGATE" ]]; then
     exit 1
 fi
 
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-album-metadata.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-album-metadata.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cat >"$TMP_DIR/main.swift" <<'SWIFT'

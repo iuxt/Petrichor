@@ -120,7 +120,7 @@ git commit -m "fix: 放大全屏播放控件"
 
 **Files:**
 - Verify: `Scripts/test-*.sh`
-- Verify: `Petrichor.xcodeproj`
+- Verify: `Rabbit.xcodeproj`
 
 **Interfaces:**
 - Consumes: Task 1 的定向检查和 Task 2 的沉浸缩放实现。
@@ -140,7 +140,7 @@ Expected: 所有脚本退出码为 0，包括输出 `Immersive controls sizing c
 
 - [ ] **Step 2: 运行 Debug 构建**
 
-Run: `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build`
+Run: `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build`
 
 Expected: 退出码为 0，末尾包含 `** BUILD SUCCEEDED **`。
 

@@ -7,7 +7,7 @@ final class ArtworkFileCache {
     private let rootURL: URL
     private let imagesURL: URL
     private let maxBytes: Int64
-    private let queue = DispatchQueue(label: "org.petrichor.artwork-file-cache", qos: .utility)
+    private let queue = DispatchQueue(label: "org.rabbit.artwork-file-cache", qos: .utility)
     // Access only on queue. Enumerate once, then account for individual writes;
     // scanning every cached file on each new thumbnail makes scrolling O(n²).
     private var knownBytes: Int64?
@@ -20,20 +20,7 @@ final class ArtworkFileCache {
         self.fileManager = fileManager
         self.maxBytes = maxBytes
 
-        let baseURL: URL
-        if let rootURL {
-            baseURL = rootURL
-        } else {
-            let appSupport = (try? fileManager.url(
-                for: .applicationSupportDirectory,
-                in: .userDomainMask,
-                appropriateFor: nil,
-                create: true
-            )) ?? fileManager.temporaryDirectory
-            let bundleID = Bundle.main.bundleIdentifier ?? About.bundleIdentifier
-            baseURL = appSupport.appendingPathComponent(bundleID, isDirectory: true)
-        }
-
+        let baseURL = rootURL ?? AppDataPaths.current.directory
         self.rootURL = baseURL.appendingPathComponent("ArtworkCache", isDirectory: true)
         self.imagesURL = self.rootURL.appendingPathComponent("images", isDirectory: true)
     }

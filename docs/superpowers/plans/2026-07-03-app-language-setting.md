@@ -13,13 +13,13 @@
 ## File Structure
 
 - Create `Utilities/LocalizationSettings.swift`: `AppLanguage` enum, stable storage key, effective locale mapping, and root observable settings object.
-- Modify `PetrichorApp.swift`: own `LocalizationSettings`, inject it and its locale into the main and Equalizer scenes.
+- Modify `RabbitApp.swift`: own `LocalizationSettings`, inject it and its locale into the main and Equalizer scenes.
 - Modify `Views/Settings/AppearanceTabView.swift`: add the Language picker in the Customization section and bind it to `LocalizationSettings`.
 - Modify `Application/AppDelegate.swift`: register the default `appLanguage` value as `system`.
 - Modify `Resources/Localizable.xcstrings`: add strings used by the new picker.
 - Modify `Scripts/test-localization-format-specifiers.sh`: keep existing format checks and add focused static checks for this feature.
 
-The project uses file-system synchronized Xcode groups for `Utilities`, `Views`, `Application`, and `Resources`, so creating `Utilities/LocalizationSettings.swift` should not require editing `Petrichor.xcodeproj/project.pbxproj`.
+The project uses file-system synchronized Xcode groups for `Utilities`, `Views`, `Application`, and `Resources`, so creating `Utilities/LocalizationSettings.swift` should not require editing `Rabbit.xcodeproj/project.pbxproj`.
 
 ## Task 1: Add Failing Static Verification
 
@@ -73,14 +73,14 @@ require_pattern 'Locale\(identifier: "zh-Hans"\)' \
     'Utilities/LocalizationSettings.swift' \
     'LocalizationSettings must map Simplified Chinese to the zh-Hans locale.'
 require_pattern '@StateObject private var localizationSettings' \
-    'PetrichorApp.swift' \
-    'PetrichorApp must own LocalizationSettings at the root.'
+    'RabbitApp.swift' \
+    'RabbitApp must own LocalizationSettings at the root.'
 require_pattern '\.environmentObject\(localizationSettings\)' \
-    'PetrichorApp.swift' \
-    'PetrichorApp must inject LocalizationSettings into SwiftUI.'
+    'RabbitApp.swift' \
+    'RabbitApp must inject LocalizationSettings into SwiftUI.'
 require_pattern '\.environment\(\\\.locale, localizationSettings\.locale\)' \
-    'PetrichorApp.swift' \
-    'PetrichorApp must inject the selected locale into SwiftUI.'
+    'RabbitApp.swift' \
+    'RabbitApp must inject the selected locale into SwiftUI.'
 require_pattern '@EnvironmentObject private var localizationSettings: LocalizationSettings' \
     'Views/Settings/AppearanceTabView.swift' \
     'Appearance settings must use the shared LocalizationSettings object.'
@@ -183,7 +183,7 @@ Expected: commit succeeds and includes only `Scripts/test-localization-format-sp
 
 **Files:**
 - Create: `Utilities/LocalizationSettings.swift`
-- Modify: `PetrichorApp.swift`
+- Modify: `RabbitApp.swift`
 - Modify: `Application/AppDelegate.swift`
 
 - [ ] **Step 1: Create the localization settings model**
@@ -290,7 +290,7 @@ static func registerUserDefaultsDefaults() {
 
 - [ ] **Step 3: Inject localization state at scene roots**
 
-In `PetrichorApp.swift`, add the state object next to the existing app coordinator state:
+In `RabbitApp.swift`, add the state object next to the existing app coordinator state:
 
 ```swift
 @StateObject private var appCoordinator: AppCoordinator
@@ -345,7 +345,7 @@ Expected: FAIL with `Appearance settings must use the shared LocalizationSetting
 Run:
 
 ```bash
-git add Utilities/LocalizationSettings.swift PetrichorApp.swift Application/AppDelegate.swift
+git add Utilities/LocalizationSettings.swift RabbitApp.swift Application/AppDelegate.swift
 git commit -m "feat: add app language locale state"
 ```
 
@@ -510,7 +510,7 @@ Expected: PASS with `Localization format specifier checks passed`.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: build exits with status 0.

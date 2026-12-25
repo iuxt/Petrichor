@@ -122,10 +122,10 @@ Expected: every playback script exits zero.
 Run:
 
 ```sh
-CLANG_MODULE_CACHE_PATH=/tmp/PetrichorClangModuleCache \
-SWIFT_MODULECACHE_PATH=/tmp/PetrichorSwiftModuleCache \
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor \
-  -configuration Debug -derivedDataPath /tmp/PetrichorMetadataSuspensionDerivedData \
+CLANG_MODULE_CACHE_PATH=/tmp/RabbitClangModuleCache \
+SWIFT_MODULECACHE_PATH=/tmp/RabbitSwiftModuleCache \
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit \
+  -configuration Debug -derivedDataPath /tmp/RabbitMetadataSuspensionDerivedData \
   CODE_SIGNING_ALLOWED=NO build
 ```
 

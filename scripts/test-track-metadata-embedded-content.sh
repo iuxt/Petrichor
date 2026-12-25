@@ -2,12 +2,12 @@
 set -euo pipefail
 
 # Exercises the production file service on disposable MP3/FLAC/M4A/Ogg/WAV/AIFF/TTA files.
-# Build Debug first; override PETRICHOR_DERIVED_DATA_DIR and FFMPEG as needed.
+# Build Debug first; override RABBIT_DERIVED_DATA_DIR and FFMPEG as needed.
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FFMPEG="${FFMPEG:-/opt/homebrew/bin/ffmpeg}"
-DERIVED="${PETRICHOR_DERIVED_DATA_DIR:-}"
+DERIVED="${RABBIT_DERIVED_DATA_DIR:-}"
 if [[ -z "$DERIVED" ]]; then
-    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Petrichor-*; do
+    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Rabbit-*; do
         if [[ -f "$candidate/Build/Products/Debug/SFBAudioEngine.o" ]]; then
             DERIVED="$candidate"
             break
@@ -15,12 +15,12 @@ if [[ -z "$DERIVED" ]]; then
     done
 fi
 if [[ ! -x "$FFMPEG" || ! -f "$DERIVED/Build/Products/Debug/SFBAudioEngine.o" ]]; then
-    printf '%s\n' 'Requires ffmpeg and a Debug build (PETRICHOR_DERIVED_DATA_DIR).' >&2
+    printf '%s\n' 'Requires ffmpeg and a Debug build (RABBIT_DERIVED_DATA_DIR).' >&2
     exit 1
 fi
 PRODUCTS="$DERIVED/Build/Products/Debug"
 CHECKOUTS="$DERIVED/SourcePackages/checkouts"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-embedded-content.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-embedded-content.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 for format in mp3 flac m4a ogg wav aiff tta; do

@@ -159,7 +159,7 @@ container[Columns.title] = title
 - [ ] **Step 4: Build-check model changes**
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug -destination 'platform=macOS' build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug -destination 'platform=macOS' build
 ```
 
 Expected: PASS, or the known local Xcode/CoreSimulator environment warning appears without Swift compile errors from these model changes.
@@ -342,7 +342,7 @@ Expected: PASS with no output.
 - [ ] **Step 3: Build the macOS app**
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug -destination 'platform=macOS' build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug -destination 'platform=macOS' build
 ```
 
 Expected: PASS. A local Xcode/CoreSimulator mismatch is an environment failure; Swift compile errors in changed files are implementation failures and must be fixed.

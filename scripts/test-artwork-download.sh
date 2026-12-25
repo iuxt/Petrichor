@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-artwork-download.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-artwork-download.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cat > "$TMP_DIR/Stubs.swift" <<'SWIFT'

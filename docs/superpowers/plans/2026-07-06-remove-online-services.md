@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Remove Petrichor's runtime online music-service features while preserving local lyrics, local artwork, and local artist-image display.
+**Goal:** Remove Rabbit's runtime online music-service features while preserving local lyrics, local artwork, and local artist-image display.
 
 **Architecture:** Add a removal guard first, then delete runtime networking managers and their call sites. Keep local resolver boundaries (`LyricsLoader`, `ArtworkResolver`, `ArtistImageStore`) but reduce them to local-only behavior, then clean settings, configuration, localization, docs, and obsolete tests.
 
@@ -90,14 +90,14 @@ for removed_asset_dir in "${removed_asset_dirs[@]}"; do
 done
 
 if rg -n 'ScrobbleManager|LyricsManager|TrackArtworkDownloadManager|ArtistImageDownloadManager|IntegrationsTabView|URLSchemeHandler|KeychainManager|LyricsSidecarWriter|TrackArtworkSidecarWriter|lastfmUsername|lastfmAvatarData|scrobblingEnabled|onlineLyricsEnabled|trackArtworkDownloadEnabled|artistImageDownloadEnabled|lastfm-callback|LASTFM_API_KEY|LASTFM_SHARED_SECRET|TMDB_READ_ACCESS_TOKEN|Fetch lyrics from internet when unavailable|Fetch artwork from internet when unavailable|Download artist images to music folders|Lyrics & Metadata|Track your listening history on Last\.fm|Connect your Last\.fm account|Disconnected from Last\.fm|Connected to Last\.fm|Failed to connect to Last\.fm|Last\.fm API|Last\.fm authorization|Last\.fm error' \
-  Application Managers Views Core Utilities Models Configuration Resources/Localizable.xcstrings PetrichorApp.swift >/dev/null
+  Application Managers Views Core Utilities Models Configuration Resources/Localizable.xcstrings RabbitApp.swift >/dev/null
 then
   printf 'Removed online-service wiring, settings, credentials, or strings are still present.\n' >&2
   exit 1
 fi
 
 if rg -n 'https://(lrclib\.net/api|ws\.audioscrobbler\.com/2\.0|www\.last\.fm/api|musicbrainz\.org/ws/2|coverartarchive\.org|www\.wikidata\.org/w/api\.php|upload\.wikimedia\.org/wikipedia/commons)' \
-  Application Managers Views Core Utilities Models Configuration Resources/Localizable.xcstrings PetrichorApp.swift >/dev/null
+  Application Managers Views Core Utilities Models Configuration Resources/Localizable.xcstrings RabbitApp.swift >/dev/null
 then
   printf 'Removed online-service endpoint is still referenced by runtime code.\n' >&2
   exit 1
@@ -284,10 +284,10 @@ In `Configuration/Info.plist`, delete the entire `CFBundleURLTypes` key and arra
 <array>
     <dict>
         <key>CFBundleURLName</key>
-        <string>org.Petrichor.callback</string>
+        <string>org.Rabbit.callback</string>
         <key>CFBundleURLSchemes</key>
         <array>
-            <string>petrichor</string>
+            <string>rabbit</string>
         </array>
     </dict>
 </array>
@@ -315,7 +315,7 @@ Replace `Configuration/Secrets.xcconfig.template` with:
 
 ```text
 // Local developer secrets template
-// Petrichor currently has no runtime online music-service credentials.
+// Rabbit currently has no runtime online music-service credentials.
 ```
 
 Expected: the template no longer references Last.fm or TMDB.
@@ -325,7 +325,7 @@ Expected: the template no longer references Last.fm or TMDB.
 Run:
 
 ```bash
-rg -n 'ScrobbleManager|scrobbleManager|lastfm|Last\.fm|LASTFM|KeychainManager|URLSchemeHandler|IntegrationsTabView|CFBundleURLTypes|TMDB_READ_ACCESS_TOKEN' Application Managers Views Utilities Configuration PetrichorApp.swift
+rg -n 'ScrobbleManager|scrobbleManager|lastfm|Last\.fm|LASTFM|KeychainManager|URLSchemeHandler|IntegrationsTabView|CFBundleURLTypes|TMDB_READ_ACCESS_TOKEN' Application Managers Views Utilities Configuration RabbitApp.swift
 ```
 
 Expected: no output.
@@ -606,7 +606,7 @@ Expected: `AppInfo` no longer imports or exposes app-owned networking helpers.
 Run:
 
 ```bash
-rg -n 'LyricsManager|TrackArtworkDownloadManager|ArtistImageDownloadManager|LyricsSidecarWriter|TrackArtworkSidecarWriter|trackArtworkSidecarDidChange|online lyrics|Online lyrics|LRCLIB|lrclib|MusicBrainz error|Cover Art Archive|coverartarchive|Wikidata|Wikimedia|artistImageDownloadEnabled|trackArtworkDownloadEnabled|onlineLyricsEnabled|AppInfo\.urlSession|AppInfo\.userAgent' Application Managers Views Core Utilities Models PetrichorApp.swift
+rg -n 'LyricsManager|TrackArtworkDownloadManager|ArtistImageDownloadManager|LyricsSidecarWriter|TrackArtworkSidecarWriter|trackArtworkSidecarDidChange|online lyrics|Online lyrics|LRCLIB|lrclib|MusicBrainz error|Cover Art Archive|coverartarchive|Wikidata|Wikimedia|artistImageDownloadEnabled|trackArtworkDownloadEnabled|onlineLyricsEnabled|AppInfo\.urlSession|AppInfo\.userAgent' Application Managers Views Core Utilities Models RabbitApp.swift
 ```
 
 Expected: no output, except `MusicBrainz` comments or model fields are acceptable only if they refer to embedded metadata and are not matched by this command.
@@ -817,13 +817,13 @@ In `docs/LOCALIZATION.md`, replace:
 
 ```markdown
 5. **Don't translate** brand names and proper nouns (e.g. `Last.fm`,
-   `MusicBrainz`, `Petrichor`). Right-click such a string and choose
+   `MusicBrainz`, `Rabbit`). Right-click such a string and choose
 ```
 
 with:
 
 ```markdown
-5. **Don't translate** brand names and proper nouns (e.g. `Petrichor`).
+5. **Don't translate** brand names and proper nouns (e.g. `Rabbit`).
    Right-click such a string and choose
 ```
 
@@ -895,7 +895,7 @@ Expected: command exits 0.
 Run:
 
 ```bash
-rg -n 'ScrobbleManager|LyricsManager|TrackArtworkDownloadManager|ArtistImageDownloadManager|IntegrationsTabView|URLSchemeHandler|KeychainManager|LyricsSidecarWriter|TrackArtworkSidecarWriter|lastfmUsername|lastfmAvatarData|scrobblingEnabled|onlineLyricsEnabled|trackArtworkDownloadEnabled|artistImageDownloadEnabled|lastfm-callback|LASTFM_API_KEY|LASTFM_SHARED_SECRET|TMDB_READ_ACCESS_TOKEN|https://(lrclib\.net/api|ws\.audioscrobbler\.com/2\.0|www\.last\.fm/api|musicbrainz\.org/ws/2|coverartarchive\.org|www\.wikidata\.org/w/api\.php|upload\.wikimedia\.org/wikipedia/commons)' Application Managers Views Core Utilities Models Configuration Resources/Localizable.xcstrings PetrichorApp.swift
+rg -n 'ScrobbleManager|LyricsManager|TrackArtworkDownloadManager|ArtistImageDownloadManager|IntegrationsTabView|URLSchemeHandler|KeychainManager|LyricsSidecarWriter|TrackArtworkSidecarWriter|lastfmUsername|lastfmAvatarData|scrobblingEnabled|onlineLyricsEnabled|trackArtworkDownloadEnabled|artistImageDownloadEnabled|lastfm-callback|LASTFM_API_KEY|LASTFM_SHARED_SECRET|TMDB_READ_ACCESS_TOKEN|https://(lrclib\.net/api|ws\.audioscrobbler\.com/2\.0|www\.last\.fm/api|musicbrainz\.org/ws/2|coverartarchive\.org|www\.wikidata\.org/w/api\.php|upload\.wikimedia\.org/wikipedia/commons)' Application Managers Views Core Utilities Models Configuration Resources/Localizable.xcstrings RabbitApp.swift
 ```
 
 Expected: no output.
@@ -905,7 +905,7 @@ Expected: no output.
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: build succeeds.

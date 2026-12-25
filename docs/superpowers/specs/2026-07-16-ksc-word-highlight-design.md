@@ -2,7 +2,7 @@
 
 ## 背景
 
-Petrichor 当前从音频文件旁读取同名 `.lrc` 和 `.srt` 歌词，也会在没有有效旁车歌词时读取数据库中的内嵌歌词。所有歌词入口最终使用 `LyricLine`：主窗口、迷你播放器和沉浸模式复用 `TrackLyricsContent`，桌面悬浮歌词通过 `DesktopLyricsLineProvider` 选择当前行和下一行。
+Rabbit 当前从音频文件旁读取同名 `.lrc` 和 `.srt` 歌词，也会在没有有效旁车歌词时读取数据库中的内嵌歌词。所有歌词入口最终使用 `LyricLine`：主窗口、迷你播放器和沉浸模式复用 `TrackLyricsContent`，桌面悬浮歌词通过 `DesktopLyricsLineProvider` 选择当前行和下一行。
 
 KSC 是文本型卡拉 OK 歌词脚本。常见正文形态为 `karaoke.add('开始时间', '结束时间', '歌词文本', '逐字时长')`，其中逐字时长为逗号分隔的毫秒数。现有模型只能表达整行开始和结束时间，因此即使发现 `.ksc` 文件，也无法保留或渲染逐字进度。
 

@@ -22,25 +22,9 @@ class DatabaseManager: ObservableObject {
     // MARK: - Initialization
 
     init() throws {
-        // Create database in app support directory
-        let appSupport = try FileManager.default.url(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask,
-            appropriateFor: nil,
-            create: true
-        )
-        // Use bundle identifier as the folder name
-        let bundleID = Bundle.main.bundleIdentifier ?? About.bundleIdentifier
-        let appDirectory = appSupport.appendingPathComponent(bundleID, isDirectory: true)
-
-        // Create directory if it doesn't exist
-        try FileManager.default.createDirectory(at: appDirectory,
-                                                withIntermediateDirectories: true,
-                                                attributes: nil)
-
-        let dbFilename = bundleID.hasSuffix(".debug") ? "petrichor-debug.db" : "petrichor.db"
-        dbPath = appDirectory.appendingPathComponent(dbFilename).path
-
+        let paths = AppDataPaths.current
+        try FileManager.default.createDirectory(at: paths.directory, withIntermediateDirectories: true)
+        dbPath = paths.database.path
         dbQueue = try Self.makePool(path: dbPath)
 
         // Use migration system for both new and existing databases
@@ -55,7 +39,7 @@ class DatabaseManager: ObservableObject {
             guard !db.configuration.readonly else { return }
             try db.execute(sql: "PRAGMA synchronous = NORMAL")
             // Only bulk SQL writes (migration and album merges) bypass model encoding.
-            db.add(function: DatabaseFunction("petrichor_duplicate_key", argumentCount: 5, pure: true) { args in
+            db.add(function: DatabaseFunction("rabbit_duplicate_key", argumentCount: 5, pure: true) { args in
                 FullTrack.makeDuplicateKey(
                     title: String.fromDatabaseValue(args[0]) ?? "",
                     artist: String.fromDatabaseValue(args[1]) ?? "",

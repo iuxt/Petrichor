@@ -1,14 +1,14 @@
 # Internal DMG packaging support for the root build.sh entry point.
 
 # Configuration
-APP_NAME="Petrichor"
-SCHEME="Petrichor"
+APP_NAME="Rabbit"
+SCHEME="Rabbit"
 CONFIGURATION="Release"
-PROJECT="Petrichor.xcodeproj"
-NOTARY_PROFILE="Petrichor"
+PROJECT="Rabbit.xcodeproj"
+NOTARY_PROFILE="Rabbit"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-INSTALLER_BACKGROUND="${PETRICHOR_INSTALLER_BACKGROUND:-$SCRIPT_DIR/../Resources/dmg.svg}"
-INSTALLER_DS_STORE="${PETRICHOR_INSTALLER_DS_STORE:-$SCRIPT_DIR/assets/installer.DS_Store}"
+INSTALLER_BACKGROUND="${RABBIT_INSTALLER_BACKGROUND:-$SCRIPT_DIR/../Resources/dmg.svg}"
+INSTALLER_DS_STORE="${RABBIT_INSTALLER_DS_STORE:-$SCRIPT_DIR/assets/installer.DS_Store}"
 CXX_EXPERIMENTAL_FLAGS='$(inherited) -D_LIBCPP_ENABLE_EXPERIMENTAL'
 DMG_WINDOW_WIDTH=660
 DMG_WINDOW_HEIGHT=400
@@ -19,8 +19,8 @@ DMG_APPLICATIONS_ICON_X=495
 DMG_APPLICATIONS_ICON_Y=180
 
 # Read from environment variables
-TEAM_ID="${PETRICHOR_TEAM_ID:-}"
-DEVELOPER_ID="${PETRICHOR_DEVELOPER_ID:-}"
+TEAM_ID="${RABBIT_TEAM_ID:-}"
+DEVELOPER_ID="${RABBIT_DEVELOPER_ID:-}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -122,7 +122,7 @@ generate_installer_ds_store() {
     }
     rm -rf "$dmg_source"
 
-    mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-ds-store.XXXXXX")"
+    mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-ds-store.XXXXXX")"
     diskutil image attach --mountPoint "$mount_dir" --nobrowse "$dmg_path" >/dev/null || {
         rm -rf "$mount_dir"
         error "Failed to mount generated layout DMG"
@@ -158,7 +158,7 @@ create_dmg_command() {
         return 0
     fi
 
-    local wrapper_dir="${BUILD_DIR:-${TMPDIR:-/tmp}/petrichor-build}/create-dmg-diskutil-eject"
+    local wrapper_dir="${BUILD_DIR:-${TMPDIR:-/tmp}/rabbit-build}/create-dmg-diskutil-eject"
     local original_dir
     original_dir="$(cd "$(dirname "$original")" && pwd)"
     local prefix_dir
@@ -602,8 +602,8 @@ print_bypass_instructions() {
         echo -e "${GREEN}To install:${NC}"
         echo -e "  1. Right-click the DMG → Open"
         echo -e "  2. Click 'Open' in the warning dialog"
-        echo -e "  3. Drag Petrichor to Applications"
-        echo -e "  4. Right-click Petrichor.app → Open"
+        echo -e "  3. Drag Rabbit to Applications"
+        echo -e "  4. Right-click Rabbit.app → Open"
         echo -e "  5. Click 'Open' in the warning dialog\n"
     else
         # Instructions for free account development build
@@ -618,8 +618,8 @@ print_bypass_instructions() {
         
         echo -e "${GREEN}To install:${NC}"
         echo -e "  1. Open the DMG"
-        echo -e "  2. Drag Petrichor to Applications"
-        echo -e "  3. Open Petrichor from Applications"
+        echo -e "  2. Drag Rabbit to Applications"
+        echo -e "  3. Open Rabbit from Applications"
         echo -e "  4. If blocked, go to System Settings → Privacy & Security"
         echo -e "  5. Click 'Open Anyway'\n"
         
@@ -639,8 +639,8 @@ print_local_instructions() {
 
     echo -e "${GREEN}To install:${NC}"
     echo -e "  1. Open the DMG"
-    echo -e "  2. Drag Petrichor to Applications"
-    echo -e "  3. If macOS blocks launch, right-click Petrichor.app and choose Open"
+    echo -e "  2. Drag Rabbit to Applications"
+    echo -e "  3. If macOS blocks launch, right-click Rabbit.app and choose Open"
     echo -e "  4. If still blocked, go to System Settings → Privacy & Security and click Open Anyway\n"
 }
 
@@ -665,12 +665,12 @@ package_installer() (
             error "Missing required environment variables for notarization!"
             echo ""
             echo "Please set the following environment variables:"
-            echo "  export PETRICHOR_TEAM_ID=\"your-team-id\""
-            echo "  export PETRICHOR_DEVELOPER_ID=\"Developer ID Application: Your Name (TEAMID)\""
+            echo "  export RABBIT_TEAM_ID=\"your-team-id\""
+            echo "  export RABBIT_DEVELOPER_ID=\"Developer ID Application: Your Name (TEAMID)\""
             echo ""
             echo "Example:"
-            echo "  export PETRICHOR_TEAM_ID=\"ABCD1234XY\""
-            echo "  export PETRICHOR_DEVELOPER_ID=\"Developer ID Application: John Doe (ABCD1234XY)\""
+            echo "  export RABBIT_TEAM_ID=\"ABCD1234XY\""
+            echo "  export RABBIT_DEVELOPER_ID=\"Developer ID Application: John Doe (ABCD1234XY)\""
             echo ""
             echo "Or run with --bypass-notary to skip notarization"
             exit 1
@@ -722,7 +722,7 @@ package_installer() (
     # Stage each build separately from previous installers and local app builds.
     mkdir -p "$OUTPUT_DIR"
     OUTPUT_DIR="$(cd "$OUTPUT_DIR" && pwd)"
-    BUILD_DIR="$(mktemp -d "$OUTPUT_DIR/.petrichor-installer.XXXXXX")"
+    BUILD_DIR="$(mktemp -d "$OUTPUT_DIR/.rabbit-installer.XXXXXX")"
     trap 'rm -rf "$BUILD_DIR"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM

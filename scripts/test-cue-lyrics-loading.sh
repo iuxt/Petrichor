@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-cue-lyrics.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-cue-lyrics.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 # Use the real loader and parsers with an in-memory embedded-lyrics source.
 sed '/^import GRDB$/d' "$ROOT_DIR/Core/LyricsLoader.swift" > "$TMP_DIR/LyricsLoader.swift"

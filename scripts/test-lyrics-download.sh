@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-lyrics-download.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-lyrics-download.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 cat > "$TMP_DIR/Stubs.swift" <<'SWIFT'
 import Foundation
@@ -267,7 +267,7 @@ actor FakeWriter: DownloadedLyricsWriting {
         do { _ = try await cancelled.value; fatalError("Cancelled write succeeded") } catch {}
         expect(!FileManager.default.fileExists(atPath: url.path), "Cancellation must not create lyrics")
 
-        let defaults = UserDefaults(suiteName: "petrichor.lyrics.test.\(UUID())")!
+        let defaults = UserDefaults(suiteName: "rabbit.lyrics.test.\(UUID())")!
         let settings = LyricsDownloadSettings(defaults: defaults)
         expect(!settings.automaticallyDownload, "Automatic download is opt-in")
         expect(!settings.automaticallyDownloadArtwork, "Artwork has its own opt-in")

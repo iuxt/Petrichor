@@ -2,7 +2,7 @@
 
 ## Goal
 
-Add a language setting to Petrichor's settings panel. The app currently supports English and Simplified Chinese through `Resources/Localizable.xcstrings`; users should be able to choose:
+Add a language setting to Rabbit's settings panel. The app currently supports English and Simplified Chinese through `Resources/Localizable.xcstrings`; users should be able to choose:
 
 - Follow System
 - English
@@ -54,7 +54,7 @@ Add a small observable localization settings object, for example `LocalizationSe
 - Handling the system language case with `Locale.autoupdatingCurrent`.
 - Providing an update path when the setting changes.
 
-`PetrichorApp` owns this object as a root-level state object and injects its locale into the main window and Equalizer window using `.environment(\.locale, ...)`.
+`RabbitApp` owns this object as a root-level state object and injects its locale into the main window and Equalizer window using `.environment(\.locale, ...)`.
 
 ## Data Flow
 
@@ -96,6 +96,6 @@ Verification should include:
 
 - A focused shell check that confirms the language enum, default registration, settings row, root environment locale injection, and string catalog entries exist.
 - `Scripts/test-localization-format-specifiers.sh` because the string catalog is edited.
-- A Debug build with `xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build` when feasible.
+- A Debug build with `xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build` when feasible.
 
 Manual verification should confirm that selecting English or Simplified Chinese updates visible SwiftUI settings text without relaunching, and that Follow System returns to the system locale behavior.

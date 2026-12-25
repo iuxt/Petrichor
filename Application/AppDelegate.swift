@@ -88,7 +88,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         Logger.installCrashHandler()
         
         // Log startup information
-        Logger.info("Petrichor starting up...")
+        Logger.info("Rabbit starting up...")
         Logger.info("Log file location: \(Logger.logFileURL?.path ?? "unknown")")
         
         // For debug builds, you might want more verbose logging

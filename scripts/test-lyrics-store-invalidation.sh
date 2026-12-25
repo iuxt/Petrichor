@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-lyrics-cache.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-lyrics-cache.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 cat > "$TMP_DIR/GRDB.swift" <<'SWIFT'
 public protocol DatabaseReader: Sendable {}

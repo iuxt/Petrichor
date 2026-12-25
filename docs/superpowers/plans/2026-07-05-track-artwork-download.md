@@ -41,7 +41,7 @@
 - Create `Scripts/test-track-artwork-download.sh`
   - Verify manager structure, no database artwork writes, URLSession/User-Agent usage, rate limiting, and setting/diagnostic wiring.
 
-`Petrichor.xcodeproj` uses `PBXFileSystemSynchronizedRootGroup`, so adding Swift files under existing synchronized folders does not require project metadata edits.
+`Rabbit.xcodeproj` uses `PBXFileSystemSynchronizedRootGroup`, so adding Swift files under existing synchronized folders does not require project metadata edits.
 
 ## Task 1: Split External Artwork Lookup
 
@@ -1248,7 +1248,7 @@ Expected: every script exits 0. If a script reports a missing static pattern, up
 Run:
 
 ```bash
-xcodebuild -project Petrichor.xcodeproj -scheme Petrichor -configuration Debug build
+xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 ```
 
 Expected: `** BUILD SUCCEEDED **`.

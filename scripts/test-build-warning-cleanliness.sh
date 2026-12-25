@@ -2,7 +2,7 @@
 set -euo pipefail
 
 build_script="scripts/installer.sh"
-project_file="Petrichor.xcodeproj/project.pbxproj"
+project_file="Rabbit.xcodeproj/project.pbxproj"
 encodable_record="Vendor/SwiftPM/GRDB.swift/GRDB/Record/EncodableRecord.swift"
 fetchable_record="Vendor/SwiftPM/GRDB.swift/GRDB/Record/FetchableRecord.swift"
 host_time="Vendor/SwiftPM/SFBAudioEngine/Sources/CSFBAudioEngine/Player/host_time.hpp"
@@ -56,7 +56,7 @@ if find Resources/Assets.xcassets -path '*.symbolset/*.svg' -print0 | xargs -0 r
     exit 1
 fi
 
-if rg -n '\.buttonStyle\(\.glass\)|glassEffect|sharedBackgroundVisibility' Views PetrichorApp.swift Managers Core Utilities --glob '!Views/Components/ViewExtensions.swift' >/dev/null; then
+if rg -n '\.buttonStyle\(\.glass\)|glassEffect|sharedBackgroundVisibility' Views RabbitApp.swift Managers Core Utilities --glob '!Views/Components/ViewExtensions.swift' >/dev/null; then
     printf 'SwiftUI APIs newer than Xcode 16 must be isolated behind compatibility helpers in ViewExtensions.swift.\n' >&2
     exit 1
 fi
@@ -164,12 +164,12 @@ if rg -n '^[[:space:]]*hdiutil create' "$build_script" >/dev/null; then
 fi
 
 if ! rg -n '"test-build-warning-cleanliness\.sh"' "$project_file" >/dev/null; then
-    printf 'build warning test script must be excluded from the Petrichor app resource sync group.\n' >&2
+    printf 'build warning test script must be excluded from the Rabbit app resource sync group.\n' >&2
     exit 1
 fi
 
 if ! rg -n '"test-vendored-swiftpm-offline\.sh"' "$project_file" >/dev/null; then
-    printf 'missing vendored SwiftPM test script must be excluded from the Petrichor app resource sync group.\n' >&2
+    printf 'missing vendored SwiftPM test script must be excluded from the Rabbit app resource sync group.\n' >&2
     exit 1
 fi
 

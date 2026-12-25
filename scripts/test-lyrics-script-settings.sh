@@ -4,7 +4,7 @@
 # resolution, and re-resolution when the app language itself changes.
 set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-lyrics-script-settings.XXXXXX")"
+TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-lyrics-script-settings.XXXXXX")"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 cat > "$TMP_DIR/Harness.swift" <<'SWIFT'

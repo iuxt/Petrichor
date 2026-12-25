@@ -2,9 +2,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Reuse the app's built GRDB module; no package downloads or user database access.
-derived="${PETRICHOR_DERIVED_DATA:-}"
+derived="${RABBIT_DERIVED_DATA:-}"
 if [[ -z "$derived" ]]; then
-    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Petrichor-*; do
+    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Rabbit-*; do
         if [[ -f "$candidate/Build/Products/Debug/GRDB.o" ]]; then
             derived="$candidate"
             break
@@ -14,7 +14,7 @@ fi
 products="$derived/Build/Products/Debug"
 sqlite_module="$derived/SourcePackages/checkouts/GRDB.swift/Sources/GRDBSQLite"
 if [[ ! -f "$products/GRDB.o" || ! -d "$sqlite_module" ]]; then
-    echo 'Build the Debug app first, or set PETRICHOR_DERIVED_DATA to its DerivedData directory.' >&2
+    echo 'Build the Debug app first, or set RABBIT_DERIVED_DATA to its DerivedData directory.' >&2
     exit 1
 fi
 test_dir=$(mktemp -d)

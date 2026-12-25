@@ -148,6 +148,18 @@ import Foundation
  let visible = try store.rename(dot, to: ".Songs")
  let refreshed = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
  precondition(refreshed.playlists.contains { $0.id == visible.id && !$0.name.hasPrefix(".") })
+ // Loading a pre-rename M3U must retain its ID without rewriting the user's file.
+ let previousID = UUID()
+ let previousURL = root.appendingPathComponent("playlists/Previous.m3u")
+ let content = "#EXTM3U\n#PETRICHOR-ID:\(previousID)\n../known.mp3\n"
+ try content.write(to: previousURL, atomically: true, encoding: .utf8)
+ let previousLoad = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
+ let previous = previousLoad.playlists.first { $0.id == previousID }!
+ let original = try String(contentsOf: previousURL, encoding: .utf8)
+ precondition(original == content)
+ _ = try store.write(tracks: previous.tracks + [other], for: previous)
+ let saved = try String(contentsOf: previousURL, encoding: .utf8)
+ precondition(saved.contains("#RABBIT-ID:\(previousID)") && !saved.contains("#PETRICHOR-ID:"))
  print("M3U identity, duplicate occurrences, offline order, and stale-write regressions passed")
  }
 }
@@ -326,7 +338,7 @@ enum Logger { static func error(_ value: String) { fatalError(value) }; static f
 }
 @main struct Main {
  @MainActor static func main() async throws {
- let suite = "petrichor-audit-" + UUID().uuidString
+ let suite = "rabbit-audit-" + UUID().uuidString
  let defaults = UserDefaults(suiteName: suite)!
  defer { defaults.removePersistentDomain(forName: suite) }
  let manager = PlaylistManager(defaults)
@@ -365,7 +377,7 @@ swiftc -parse-as-library "$test_dir/Routing.swift" -o "$test_dir/routing-test"
 cat > "$test_dir/sort.swift" <<'SWIFT'
 import SwiftUI
 enum TrackSortField: String { case title, dateAdded }
-let suite = "Petrichor.PlaylistSortTest." + UUID().uuidString
+let suite = "Rabbit.PlaylistSortTest." + UUID().uuidString
 let testDefaults = UserDefaults(suiteName: suite)!
 defer { testDefaults.removePersistentDomain(forName: suite) }
 SWIFT

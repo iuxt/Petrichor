@@ -292,7 +292,7 @@ final class CountingFileManager: FileManager, @unchecked Sendable {
 }
 SWIFT
 swiftc -parse-as-library Utilities/ArtworkCache.swift Core/Artwork/ArtworkRequest.swift \
-    Core/Artwork/ArtworkFileCache.swift Core/Artwork/ArtworkLoadLimiter.swift Core/Artwork/TrackThumbnailCache.swift \
+    Utilities/AppDataPaths.swift Core/Artwork/ArtworkFileCache.swift Core/Artwork/ArtworkLoadLimiter.swift Core/Artwork/TrackThumbnailCache.swift \
     Core/Artwork/ArtworkResolver.swift Core/Metadata/ExternalArtworkResolver.swift Utilities/ImageUtils.swift \
     "$test_dir/ArtworkRegression.swift" -o "$test_dir/artwork-regression"
 "$test_dir/artwork-regression"

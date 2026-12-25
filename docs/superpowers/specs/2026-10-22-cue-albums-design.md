@@ -25,7 +25,7 @@
 
 同一 CUE 曲号重新扫描时保留数据库 ID、添加日期和播放历史。CUE 修改、删除、来源缺失会重新计算有效分轨并清理失效记录。书签目录迁移会同步更新 CUE 和音频路径。路径查询与文件夹计数使用真实音频位置；FTS 的原有排序链路保持不变。
 
-文件型播放列表仍保存为 `.m3u`，每条 CUE 分轨写入上述虚拟身份的相对路径，Petrichor 可恢复到独立分轨；这是 Petrichor 内部约定，其他播放器通常无法识别该分轨路径。播放恢复同时保存数据库 ID 和虚拟路径。
+文件型播放列表仍保存为 `.m3u`，每条 CUE 分轨写入上述虚拟身份的相对路径，Rabbit 可恢复到独立分轨；这是 Rabbit 内部约定，其他播放器通常无法识别该分轨路径。播放恢复同时保存数据库 ID 和虚拟路径。
 
 播放使用 SFBAudioEngine 的 AudioRegionDecoder：先在后台打开真实音频，按实际解码采样率换算帧区间，再交给播放器。分轨有独立的时间零点、时长、seek 和 EOF。当前 Crescendo 公共接口只支持完整文件，因此 CUE 在两种引擎设置下均使用此区间解码路径，切换时保留音量、均衡器、前级和立体声设置。CUE 轨间沿用应用驱动的换曲，本次不保证无缝衔接。
 
@@ -47,7 +47,7 @@ CUE 分轨支持现有的手动歌词搜索和 opt-in 自动歌词下载。每�
 - `Scripts/test-cue-artwork-workflow.sh`：默认 opt-in、多文件专辑下载去重、换轨后刷新、手动覆盖及原文件保护。
 - 歌词下载测试增加 CUE 自动/手动下载、跨格式防覆盖、原 TTML 保留和专属文件命名；封面存储和优先级测试增加 CUE 共享封面及符号链接保护。
 - 队列/目录迁移、文件型播放列表、标签编辑、废纸篓、本地化与播放回归检查。
-- `Scripts/test-cue-audio-decoder.sh`：复用 Debug 构建的 SFB 依赖，生成已知 PCM，验证实际区间解码的样本、EOF、75 帧换算和相对 seek；不打开音频输出设备。构建目录可通过 `PETRICHOR_DERIVED_DATA` 指定。
+- `Scripts/test-cue-audio-decoder.sh`：复用 Debug 构建的 SFB 依赖，生成已知 PCM，验证实际区间解码的样本、EOF、75 帧换算和相对 seek；不打开音频输出设备。构建目录可通过 `RABBIT_DERIVED_DATA` 指定。
 - macOS Debug 构建（本环境以 `CODE_SIGNING_ALLOWED=NO` 验证）。
 
 本次验证：74 项 shell 检查通过（在线服务使用离线模拟测试）。`test-id3-selective-metadata-write.sh`、`test-track-metadata-embedded-content.sh` 因环境缺少 ffmpeg 未运行；新增 CUE 检查不依赖 ffmpeg，已通过实际 SFB PCM 解码及 Debug 构建验证。

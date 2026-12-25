@@ -2,7 +2,7 @@
 
 ## Context
 
-Petrichor's library search currently uses the `tracks_fts` FTS5 table. The FTS table indexes track metadata fields such as title, artist, album, composer, genre, and year. The `tracks` table already stores a `filename` value for each track, but that value is not part of FTS, so searching by the original file name does not match tracks.
+Rabbit's library search currently uses the `tracks_fts` FTS5 table. The FTS table indexes track metadata fields such as title, artist, album, composer, genre, and year. The `tracks` table already stores a `filename` value for each track, but that value is not part of FTS, so searching by the original file name does not match tracks.
 
 The requested behavior is that search should match the original file name without its extension. For a file named `01 - Intro.flac`, searches such as `01`, `Intro`, or `01 Intro` should be eligible to match, while `flac` should not match solely because it is the extension.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-derived="${PETRICHOR_DERIVED_DATA:-}"
+derived="${RABBIT_DERIVED_DATA:-}"
 if [[ -z "$derived" ]]; then
-    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Petrichor-*; do
+    for candidate in "$HOME"/Library/Developer/Xcode/DerivedData/Rabbit-*; do
         if [[ -f "$candidate/Build/Products/Debug/GRDB.o" ]]; then derived="$candidate"; break; fi
     done
 fi

@@ -36,7 +36,7 @@
 Add these checks to `Scripts/test-build-installer-create-dmg-arguments.sh` after the existing background checks:
 
 ```bash
-if ! rg -n 'INSTALLER_DS_STORE="\$\{PETRICHOR_INSTALLER_DS_STORE:-\$SCRIPT_DIR/assets/installer\.DS_Store\}"' "$script" >/dev/null; then
+if ! rg -n 'INSTALLER_DS_STORE="\$\{RABBIT_INSTALLER_DS_STORE:-\$SCRIPT_DIR/assets/installer\.DS_Store\}"' "$script" >/dev/null; then
     printf 'build-installer must default to the repository installer .DS_Store and allow an environment override.\n' >&2
     exit 1
 fi
@@ -94,7 +94,7 @@ Expected: FAIL with `build-installer fallback DMG creation must stage the fixed 
 In `Scripts/build-installer.sh`, add this constant after `INSTALLER_BACKGROUND`:
 
 ```bash
-INSTALLER_DS_STORE="${PETRICHOR_INSTALLER_DS_STORE:-$SCRIPT_DIR/assets/installer.DS_Store}"
+INSTALLER_DS_STORE="${RABBIT_INSTALLER_DS_STORE:-$SCRIPT_DIR/assets/installer.DS_Store}"
 ```
 
 Add this helper after `prepare_dmg_source()` or before it:
@@ -242,7 +242,7 @@ generate_installer_ds_store() {
         return 1
     }
 
-    mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/petrichor-ds-store.XXXXXX")"
+    mount_dir="$(mktemp -d "${TMPDIR:-/tmp}/rabbit-ds-store.XXXXXX")"
     diskutil image attach --mountPoint "$mount_dir" --nobrowse "$dmg_path" >/dev/null || {
         rm -rf "$mount_dir"
         error "Failed to mount generated layout DMG"
