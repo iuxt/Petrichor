@@ -141,9 +141,7 @@ sudo xattr -r -d com.apple.quarantine /Applications/Rabbit.app
 
 ## 本地文件与隐私
 
-Rabbit 正式版的沙盒标识为 `iuxt.Rabbit`，开发版为 `iuxt.Rabbit.debug`。新资料库位于沙盒内的 `Application Support/Rabbit/`。可在「设置 → 关于 → 应用数据」中打开实际目录。
-
-从使用 `org.Petrichor` 的版本升级时，macOS 会创建独立的沙盒。迁移前请正常退出旧版并备份资料库和偏好设置。迁移后若音乐目录授权失效，请通过「添加音乐文件夹」重新选择原目录。确认新版能读取资料库和播放音乐后，再清理旧沙盒。
+Rabbit 正式版的沙盒标识为 `iuxt.Rabbit`，开发版为 `iuxt.Rabbit.debug`。两者分别使用各自沙盒内的 `Application Support/Rabbit/rabbit.db` 和 `Application Support/Rabbit Dev/rabbit-debug.db`。可在「设置 → 关于 → 应用数据」中打开实际目录。
 
 资料库和播放数据保存在本机，应用通过 macOS 沙盒访问用户选择的目录，不收集使用分析数据，也不上传音频文件。
 

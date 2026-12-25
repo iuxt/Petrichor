@@ -127,39 +127,42 @@ import Foundation
  precondition(replacement.id != renamed.id && Set(replacement.tracks.map(\.id)).count == 2)
  let secondLoad = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
  precondition(secondLoad.playlists.map(\.id) == [replacement.id, renamed.id])
- // An external (legacy, untagged) replacement also sorts before the renamed playlist.
+ // An external untagged replacement also sorts before the renamed playlist.
  let paths = ["../offline-intro", "../known.mp3", "../offline-middle", "../known.mp3", "../offline-end"]
  try paths.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
- let legacyLoad = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
- let legacy = legacyLoad.playlists[0]
- precondition(legacy.id != renamed.id && legacyLoad.playlists[1].id == renamed.id)
- precondition(legacy.tracks.map(\.trackId) == [1, 1] && legacy.tracks[0].id != legacy.tracks[1].id)
- let appended = try store.write(tracks: legacy.tracks + [other], for: legacy)
+ let untaggedLoad = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
+ let untagged = untaggedLoad.playlists[0]
+ precondition(untagged.id != renamed.id && untaggedLoad.playlists[1].id == renamed.id)
+ precondition(untagged.tracks.map(\.trackId) == [1, 1] && untagged.tracks[0].id != untagged.tracks[1].id)
+ let appended = try store.write(tracks: untagged.tracks + [other], for: untagged)
  func pathsOnDisk() throws -> [String] { M3UPlaylistCodec.parseTrackEntries(from: try String(contentsOf: url, encoding: .utf8)) }
  let afterAppend = try pathsOnDisk()
  precondition(afterAppend == paths + ["../other.mp3"])
- let reordered = try store.write(tracks: [other, legacy.tracks[1], legacy.tracks[0]], for: appended)
+ let reordered = try store.write(tracks: [other, untagged.tracks[1], untagged.tracks[0]], for: appended)
  let afterReorder = try pathsOnDisk()
  precondition(afterReorder == ["../offline-intro", "../other.mp3", "../offline-middle", "../known.mp3", "../offline-end", "../known.mp3"])
- _ = try store.write(tracks: [other, legacy.tracks[0]], for: reordered)
+ _ = try store.write(tracks: [other, untagged.tracks[0]], for: reordered)
  let afterRemoval = try pathsOnDisk()
  precondition(afterRemoval == ["../offline-intro", "../other.mp3", "../offline-middle", "../offline-end", "../known.mp3"])
  let dot = try store.createPlaylist(named: ".Favorites", tracks: [song], in: Folder(url: root))
  let visible = try store.rename(dot, to: ".Songs")
  let refreshed = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
  precondition(refreshed.playlists.contains { $0.id == visible.id && !$0.name.hasPrefix(".") })
- // Loading a pre-rename M3U must retain its ID without rewriting the user's file.
- let previousID = UUID()
- let previousURL = root.appendingPathComponent("playlists/Previous.m3u")
- let content = "#EXTM3U\n#PETRICHOR-ID:\(previousID)\n../known.mp3\n"
- try content.write(to: previousURL, atomically: true, encoding: .utf8)
- let previousLoad = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
- let previous = previousLoad.playlists.first { $0.id == previousID }!
- let original = try String(contentsOf: previousURL, encoding: .utf8)
+ // Only the Rabbit marker supplies an ID. Loading must leave the file untouched.
+ let rabbitID = UUID()
+ let taggedURL = root.appendingPathComponent("playlists/Tagged.m3u")
+ let content = "#EXTM3U\n#OTHER-ID:\(UUID())\n#RABBIT-ID:\(rabbitID)\n../known.mp3\n"
+ try content.write(to: taggedURL, atomically: true, encoding: .utf8)
+ let taggedLoad = await store.loadPlaylists(from: [Folder(url: root)], databaseManager: db)
+ guard let tagged = taggedLoad.playlists.first(where: {
+     $0.fileBacking?.fileURL.standardizedFileURL.path == taggedURL.standardizedFileURL.path
+ }) else { fatalError("Tagged playlist was not loaded") }
+ precondition(tagged.id == rabbitID)
+ let original = try String(contentsOf: taggedURL, encoding: .utf8)
  precondition(original == content)
- _ = try store.write(tracks: previous.tracks + [other], for: previous)
- let saved = try String(contentsOf: previousURL, encoding: .utf8)
- precondition(saved.contains("#RABBIT-ID:\(previousID)") && !saved.contains("#PETRICHOR-ID:"))
+ _ = try store.write(tracks: tagged.tracks + [other], for: tagged)
+ let saved = try String(contentsOf: taggedURL, encoding: .utf8)
+ precondition(saved.hasPrefix("#EXTM3U\r\n#RABBIT-ID:\(rabbitID)\r\n"))
  print("M3U identity, duplicate occurrences, offline order, and stale-write regressions passed")
  }
 }

@@ -82,8 +82,7 @@ final class MiniPlayerWindowManager: NSObject {
     /// Restores the saved global frame (origin encodes the display) when it's still
     /// on a connected screen; otherwise centers.
     private func restoreFrame(into window: NSWindow) {
-        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey)
-            ?? UserDefaults.standard.string(forKey: "PetrichorMiniPlayerWindow") else {
+        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey) else {
             window.center()
             return
         }

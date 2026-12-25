@@ -13,7 +13,7 @@ final class PlaylistFileStore {
         self.fileManager = fileManager
     }
 
-    /// Legacy M3Us use their path as identity. Remember a moved root without
+    /// Untagged M3Us use their path as identity. Remember a moved root without
     /// modifying playlist files as a side effect of a library scan.
     static func rememberRelocatedPlaylists(from oldRoot: URL, to newRoot: URL) {
         var identities = UserDefaults.standard.dictionary(forKey: "relocatedPlaylistIDs") as? [String: String] ?? [:]
@@ -71,7 +71,7 @@ final class PlaylistFileStore {
             }
         }
 
-        // A renamed file owns its persisted ID even if a legacy file reappears at its old path.
+        // A renamed file owns its persisted ID even if an untagged file appears at its old path.
         let persisted = Set(persistedIndices)
         var usedIDs = Set<UUID>()
         for index in persistedIndices + playlists.indices.filter({ !persisted.contains($0) }) {
@@ -209,19 +209,17 @@ final class PlaylistFileStore {
 
     private static let identityPrefix = "#RABBIT-ID:"
 
-    private static let identityPrefixes = [identityPrefix, "#PETRICHOR-ID:"]
-
     private static func persistedID(in content: String) -> UUID? {
         content.components(separatedBy: .newlines).lazy.compactMap { line -> UUID? in
-            guard let prefix = identityPrefixes.first(where: { line.hasPrefix($0) }) else { return nil }
-            return UUID(uuidString: String(line.dropFirst(prefix.count)).trimmingCharacters(in: .whitespaces))
+            guard line.hasPrefix(identityPrefix) else { return nil }
+            return UUID(uuidString: String(line.dropFirst(identityPrefix.count)).trimmingCharacters(in: .whitespaces))
         }.first
     }
 
     private static func content(_ content: String, preservingID id: UUID) -> String {
         if persistedID(in: content) == id { return content }
         let lines = content.components(separatedBy: .newlines).filter { line in
-            !line.isEmpty && !identityPrefixes.contains(where: { line.hasPrefix($0) })
+            !line.isEmpty && !line.hasPrefix(identityPrefix)
         }
         return (["#EXTM3U", identityPrefix + id.uuidString] + lines.filter { $0 != "#EXTM3U" })
             .joined(separator: "\r\n") + "\r\n"

@@ -17,21 +17,16 @@ let files = FileManager.default
 precondition(About.bundleIdentifier == "iuxt.Rabbit")
 for debug in [false, true] {
     let id = About.bundleIdentifier + (debug ? ".debug" : "")
-    let preferred = support.appendingPathComponent(debug ? "Rabbit Dev/rabbit-debug.db" : "Rabbit/rabbit.db")
-    let old = support.appendingPathComponent(debug ? "org.Petrichor.debug" : "org.Petrichor")
-        .appendingPathComponent(debug ? "petrichor-debug.db" : "petrichor.db")
-    func paths() -> AppDataPaths { AppDataPaths(support: support, bundleID: id) }
-    precondition(paths().database == preferred)
-    try files.createDirectory(at: old.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try Data().write(to: old)
-    precondition(paths().database == old)
-    precondition(paths().directory == old.deletingLastPathComponent())
-    try files.createDirectory(at: preferred.deletingLastPathComponent(), withIntermediateDirectories: true)
-    try Data().write(to: preferred)
-    precondition(paths().database == preferred)
-    precondition(files.fileExists(atPath: old.path))
+    let expected = support.appendingPathComponent(debug ? "Rabbit Dev/rabbit-debug.db" : "Rabbit/rabbit.db")
+    let paths = AppDataPaths(support: support, bundleID: id)
+    precondition(paths.database == expected)
+    precondition(paths.directory == expected.deletingLastPathComponent())
+    precondition(!files.fileExists(atPath: paths.directory.path))
+    try files.createDirectory(at: paths.directory, withIntermediateDirectories: true)
+    try Data().write(to: expected)
+    precondition(AppDataPaths(support: support, bundleID: id).database == expected)
 }
-print("New and existing library path checks passed")
+print("Release and Debug library path checks passed")
 SWIFT
 
 sed -n '/^enum About {/,/^}/p' Utilities/Constants.swift > "$tmpdir/About.swift"

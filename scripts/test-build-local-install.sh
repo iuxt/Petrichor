@@ -62,7 +62,7 @@ SH
 
 cat > "$tmpdir/bin/pgrep" <<'SH'
 #!/bin/bash
-[ "$1" = -x ] && [ "$2" = "${MOCK_PROCESS_NAME:-Rabbit}" ] || exit 48
+[ "$1" = -x ] && [ "$2" = Rabbit ] || exit 48
 if [ -f "$MOCK_QUIT_DELAY" ]; then
     remaining=$(cat "$MOCK_QUIT_DELAY")
     if [ "$remaining" -eq 0 ]; then
@@ -77,6 +77,7 @@ SH
 
 cat > "$tmpdir/bin/osascript" <<'SH'
 #!/bin/bash
+[[ "${!#}" == "$MOCK_INSTALL_TARGET" ]] || exit 48
 printf 'quit\n' >> "$MOCK_EVENTS"
 if [ "${MOCK_QUIT_FAIL:-false}" = true ]; then exit 49; fi
 if [ "${MOCK_QUIT_STUCK:-false}" = true ]; then exit 0; fi
@@ -119,6 +120,7 @@ chmod +x "$tmpdir/bin/"*
 
 fail() { printf 'FAIL: %s\n' "$*" >&2; exit 1; }
 target="$tmpdir/Applications/Rabbit.app"
+export MOCK_INSTALL_TARGET="$target"
 run_build() {
     : > "$MOCK_EVENTS"
     # Call from outside the repository, with spaces in both project and install paths.
@@ -159,7 +161,7 @@ assert_no_staging
 [ "$(cat "$MOCK_EVENTS")" = $'quit\nbackup\nreplace\nquarantine\nlaunch' ] || fail "Expected quit → replace → clear quarantine → launch order"
 
 seed_old_app
-MOCK_PROCESS_NAME=Petrichor MOCK_DELAY_QUIT=true run_build
+MOCK_DELAY_QUIT=true run_build
 [ "$(cat "$MOCK_EVENTS")" = $'quit\nstopped\nbackup\nreplace\nquarantine\nlaunch' ] || fail "Replacement did not wait for shutdown"
 assert_no_staging
 

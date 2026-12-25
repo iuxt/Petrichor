@@ -206,21 +206,21 @@ install_command touch "$STAGE_DIR/$APP_NAME.app"
 
 # Request a normal quit so playback state and database changes are saved.
 # Never replace the bundle if the app refuses to quit or is still shutting down.
-# The first upgrade can replace a running Rabbit with the previous bundle ID.
-app_is_running() {
-    pgrep -x "$APP_NAME" >/dev/null || pgrep -x Petrichor >/dev/null
-}
-if app_is_running; then
+if pgrep -x "$APP_NAME" >/dev/null; then
     printf 'Quitting %s…\n' "$APP_NAME"
+    # Match the install path too when upgrading a Rabbit build with a different bundle ID.
     osascript -l JavaScript -e '
         ObjC.import("AppKit")
-        for (const id of ["iuxt.Rabbit", "org.Petrichor"]) {
-            const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(id)
-            for (let i = 0; i < apps.count; i++) apps.objectAtIndex(i).terminate
+        function run([target]) {
+            for (const app of $.NSWorkspace.sharedWorkspace.runningApplications.js) {
+                if (ObjC.unwrap(app.bundleIdentifier) === "iuxt.Rabbit" || ObjC.unwrap(app.bundleURL.path) === target) {
+                    app.terminate
+                }
+            }
         }
-    ' || fail "Could not quit $APP_NAME; the installed app has not been replaced"
+    ' "$TARGET_APP" || fail "Could not quit $APP_NAME; the installed app has not been replaced"
     remaining_seconds=30
-    while app_is_running; do
+    while pgrep -x "$APP_NAME" >/dev/null; do
         [ "$remaining_seconds" -gt 0 ] || fail "$APP_NAME is still running; the installed app has not been replaced"
         sleep 1
         remaining_seconds=$((remaining_seconds - 1))

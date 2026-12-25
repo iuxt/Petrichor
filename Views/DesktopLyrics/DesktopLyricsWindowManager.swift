@@ -96,8 +96,7 @@ final class DesktopLyricsWindowManager: NSObject {
     }
 
     private func restoreFrame(into window: NSWindow) {
-        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey)
-            ?? UserDefaults.standard.string(forKey: "PetrichorDesktopLyricsWindowFrame") else {
+        guard let saved = UserDefaults.standard.string(forKey: Self.frameKey) else {
             window.center()
             return
         }
