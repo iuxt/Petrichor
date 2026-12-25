@@ -336,6 +336,8 @@ run_local_build() {
         CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
         CODE_SIGN_IDENTITY=-
         DEVELOPMENT_TEAM=
+        # Ad-hoc signatures have no Team ID to match the embedded audio frameworks.
+        RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION=YES
     )
 
     if [ "$VERBOSE" = false ]; then
@@ -541,9 +543,10 @@ create_local_installer() {
     codesign -d --xml --entitlements - "$packaged_app" | python3 -c '
 import plistlib, sys
 entitlements = plistlib.loads(sys.stdin.buffer.read())
-for key in ("app-sandbox", "files.user-selected.read-write", "files.bookmarks.app-scope", "network.client"):
+for key in ("app-sandbox", "files.user-selected.read-write", "files.bookmarks.app-scope",
+            "network.client", "cs.disable-library-validation"):
     if entitlements.get("com.apple.security." + key) is not True:
-        sys.exit("Missing sandbox entitlement: " + key)
+        sys.exit("Missing ad-hoc build entitlement: " + key)
 ' || return 1
 
     if [ "$GENERATE_DS_STORE" = true ]; then

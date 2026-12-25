@@ -152,6 +152,9 @@ run_build
 [ ! -f "$target/obsolete-file" ] || fail "Replacement retained files from the old app"
 rg -Fx "ARCHS=$(uname -m)" "$MOCK_ARGS" >/dev/null || fail "Default architecture must match this Mac"
 rg -Fx 'MARKETING_VERSION=1.2.3' "$MOCK_ARGS" >/dev/null || fail "App version must come from VERSION"
+rg -Fx 'CODE_SIGN_IDENTITY=-' "$MOCK_ARGS" >/dev/null || fail "Local builds need ad-hoc signing for sandbox entitlements"
+rg -Fx 'RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION=YES' "$MOCK_ARGS" >/dev/null ||
+    fail "Ad-hoc builds must be able to load the embedded audio frameworks without a Team ID"
 assert_no_staging
 [ "$(cat "$MOCK_EVENTS")" = $'quit\nbackup\nreplace\nquarantine\nlaunch' ] || fail "Expected quit → replace → clear quarantine → launch order"
 

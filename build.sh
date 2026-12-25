@@ -135,6 +135,8 @@ build_args=(
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
     CODE_SIGN_IDENTITY=-
     DEVELOPMENT_TEAM=
+    # Ad-hoc signatures have no Team ID to match the embedded audio frameworks.
+    RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION=YES
 )
 if [ "$VERBOSE" = false ]; then build_args+=(-quiet); fi
 
