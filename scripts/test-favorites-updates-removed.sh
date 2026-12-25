@@ -38,15 +38,24 @@ run_favorite_checks() {
 }
 
 run_update_checks() {
-    local update_pattern='Sparkle|SPUUpdater|SPUStandardUpdaterController|SPUUpdaterDelegate|updaterController|checkForUpdates|Check for Updates|automaticUpdatesEnabled|SUPublicEDKey|SUFeedURL|SUEnableAutomaticChecks|SUEnableInstallerLauncherService|sparkle-project|"identity" : "sparkle"'
-
-    if rg -n "$update_pattern" \
-        Application Views Utilities RabbitApp.swift Configuration/Info.plist Rabbit.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings .github/workflows/ci.yml >/dev/null; then
-        printf 'Update-checking hooks or docs remain.\n' >&2
-        rg -n "$update_pattern" \
-            Application Views Utilities RabbitApp.swift Configuration/Info.plist Rabbit.xcodeproj README.md ACKNOWLEDGEMENTS.md Resources/Localizable.xcstrings .github/workflows/ci.yml >&2
+    # Sparkle may only start after an explicit Update and Restart action.
+    if rg -n 'automatically(ChecksFor|Downloads)Updates\s*=\s*true|checkForUpdatesInBackground\(|SPUStandardUpdaterController|automaticUpdatesEnabled' \
+        Application Managers Core Views Utilities RabbitApp.swift; then
+        printf 'Unexpected automatic update check or download.\n' >&2
         exit 1
     fi
+
+    python3 - <<'PYTHON'
+import plistlib
+from pathlib import Path
+
+info = plistlib.loads(Path("Configuration/Info.plist").read_bytes())
+for key in ("SUEnableAutomaticChecks", "SUAllowsAutomaticUpdates", "SUEnableSystemProfiling"):
+    assert info[key] is False, key
+for key in ("SUEnableInstallerLauncherService", "SUVerifyUpdateBeforeExtraction",
+            "SURequireSignedFeed", "SURequireFeedBundleIdentifier"):
+    assert info[key] is True, key
+PYTHON
 }
 
 run_migration_checks() {
@@ -82,4 +91,4 @@ case "$mode" in
         ;;
 esac
 
-printf 'Favorites and update-checking removal checks passed (%s)\n' "$mode"
+printf 'Favorites removal and manual update policy checks passed (%s)\n' "$mode"

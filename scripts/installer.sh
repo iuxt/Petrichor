@@ -540,6 +540,12 @@ create_local_installer() {
     ditto "$built_app" "$export_path/$APP_NAME.app"
     local packaged_app="$export_path/$APP_NAME.app"
     codesign --verify --strict "$packaged_app" || return 1
+    if [ -n "${RABBIT_SIGN_UPDATE_TOOL:-}" ]; then
+        # Keep the pinned SwiftPM signing tool for the isolated signing step.
+        install -m 755 "$derived_data/SourcePackages/artifacts/sparkle/Sparkle/bin/sign_update" "$RABBIT_SIGN_UPDATE_TOOL" || return 1
+        [ "$(plutil -extract CFBundleVersion raw "$packaged_app/Contents/Info.plist")" = "$VERSION" ] || return 1
+        [ -d "$packaged_app/Contents/Frameworks/Sparkle.framework/Versions/B/XPCServices/Installer.xpc" ] || return 1
+    fi
     codesign -d --xml --entitlements - "$packaged_app" | python3 -c '
 import plistlib, sys
 entitlements = plistlib.loads(sys.stdin.buffer.read())

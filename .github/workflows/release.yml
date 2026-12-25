@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build-and-release:
-    name: Build and publish unsigned release
+    name: Build and publish Sparkle-signed update
     runs-on: macos-26
 
     steps:
@@ -34,12 +34,31 @@ jobs:
       - name: Install packaging tools
         run: brew install create-dmg
 
-      - name: Build unsigned DMG
+      - name: Build universal DMG
         id: build
+        env:
+          RABBIT_SIGN_UPDATE_TOOL: ${{ runner.temp }}/sign_update
         run: |
           set -euo pipefail
 
           ./build.sh --dmg --universal
+
+      - name: Sign and verify update
+        env:
+          SPARKLE_KEY: ${{ secrets.RABBIT_SPARKLE_PRIVATE_KEY }}
+          VERSION: ${{ steps.build.outputs.version }}
+          DMG_PATH: ${{ steps.build.outputs['dmg-path'] }}
+        run: |
+          set -euo pipefail
+          key="${SPARKLE_KEY:?Missing RABBIT_SPARKLE_PRIVATE_KEY}"
+          unset SPARKLE_KEY
+          sign_update() {
+            printf '%s\n' "$key" | "$RUNNER_TEMP/sign_update" --ed-key-file - "$@"
+          }
+          signature=$(sign_update -p "$DMG_PATH")
+          swift .github/scripts/appcast.swift "$VERSION" "$DMG_PATH" "$signature" > appcast.xml
+          sign_update appcast.xml
+          sign_update --verify appcast.xml
 
       - name: Prepare release notes
         env:
@@ -50,8 +69,10 @@ jobs:
 
           {
             printf 'Rabbit %s\n\n' "$VERSION"
-            printf 'The DMG is unsigned. The app is ad-hoc signed for App Sandbox and is not notarized.\n\n首次升级到沙盒版时，若旧的文件夹授权失效，请重新选择音乐目录。\n\n'
+            python3 .github/scripts/changelog.py "$VERSION" "$GITHUB_SHA"
             printf '## 安装与首次打开\n\n'
+            printf '已支持一键更新的版本可在 Rabbit → 检查更新… 中选择“更新并重启”。首次安装或从旧版本升级请手动安装 DMG。\n\n'
+            printf '更新包使用 Sparkle 签名验证。应用使用临时签名，未经 Apple 公证。首次升级到沙盒版时，若旧的文件夹授权失效，请重新选择音乐目录。\n\n'
             printf '将 Rabbit 拖入“应用程序”目录。如果提示“Rabbit 已损坏，无法打开”或无法验证开发者，确认下载来源可信后，在“终端”中运行：\n\n'
             printf '```bash\n'
             printf 'sudo xattr -r -d com.apple.quarantine /Applications/Rabbit.app\n'
@@ -71,7 +92,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          assets=("$DMG_PATH" "$DMG_PATH.sha256")
+          assets=("$DMG_PATH" "$DMG_PATH.sha256" appcast.xml)
           tag_commit=$(git rev-parse --verify "refs/tags/$VERSION^{commit}" 2>/dev/null || true)
           if [[ -n "$tag_commit" && "$tag_commit" != "$GITHUB_SHA" ]]; then
             printf 'Release tag %s already points to %s, expected %s\n' "$VERSION" "$tag_commit" "$GITHUB_SHA" >&2

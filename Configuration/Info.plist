@@ -26,6 +26,24 @@
     <key>CFBundleVersion</key>
     <string>$(CURRENT_PROJECT_VERSION)</string>
     
+    <!-- Sparkle only runs after the user chooses to install a release. -->
+    <key>SUPublicEDKey</key>
+    <string>lCmswn3H2zQkr/kzH3ihiN0R6l9xYURgdZ3DB55BJIw=</string>
+    <key>SUEnableInstallerLauncherService</key>
+    <true/>
+    <key>SUEnableAutomaticChecks</key>
+    <false/>
+    <key>SUAllowsAutomaticUpdates</key>
+    <false/>
+    <key>SUEnableSystemProfiling</key>
+    <false/>
+    <key>SUVerifyUpdateBeforeExtraction</key>
+    <true/>
+    <key>SURequireSignedFeed</key>
+    <true/>
+    <key>SURequireFeedBundleIdentifier</key>
+    <true/>
+
     <!-- macOS Specific -->
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.music</string>

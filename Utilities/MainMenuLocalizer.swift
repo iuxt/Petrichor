@@ -25,6 +25,7 @@ enum MainMenuLocalizer {
             (["Window", "窗口"], localizedString("Window")),
             (["Help", "帮助"], localizedString("Help")),
             (["About Rabbit", "关于 Rabbit"], localizedString("About Rabbit")),
+            (["Check for Updates…", "检查更新…"], localizedString("Check for Updates…")),
             (["Settings", "设置"], localizedString("Settings")),
             (["Services", "服务"], localizedString("Services")),
             (["Hide Rabbit", "隐藏 Rabbit"], localizedString("Hide Rabbit")),

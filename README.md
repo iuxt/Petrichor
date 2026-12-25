@@ -115,7 +115,11 @@ AMLL 歌词保留为同名 `.ttml`，网易云音乐和 QQ 音乐歌词保存为
 3. 在资料库中浏览或搜索歌曲，双击开始播放；使用底部播放器打开歌词、队列、迷你播放器或全屏歌词。
 4. 按需在设置中调整外观、扫描频率、歌词字体及自动下载选项。
 
-当前仓库的自动发布流程生成**未签名、未公证**的安装包，首次打开可能触发 macOS 安全提示，请留意对应版本的发布说明。
+在 **Rabbit → 检查更新…** 中可查看最新正式版和更新日志。Rabbit 仅在手动检查时请求 GitHub Releases API，不发送资料库或播放信息。点击“更新并重启”后，Sparkle 会下载通用版 DMG、验证签名、安装并重新启动 Rabbit。若 macOS 要求授权，请按系统提示操作。
+
+从没有一键更新功能的旧版升级时，需要先手动安装一次。调试版、缺少签名更新清单的发布版本仍可通过浏览器下载 DMG。
+
+Sparkle 签名仅用于验证更新。当前发布的应用使用临时签名，未经 Apple 公证，首次打开可能触发 macOS 安全提示，请留意对应版本的发布说明。
 
 如果提示“Rabbit 已损坏，无法打开”或无法验证开发者，请先将应用拖入“应用程序”目录，确认下载来源可信后，在“终端”中运行：
 
@@ -172,6 +176,10 @@ xcodebuild -project Rabbit.xcodeproj -scheme Rabbit -configuration Debug build
 根目录 [VERSION](VERSION) 是唯一版本来源。使用 `./scripts/version.py get` 查看，使用 `check` 校验 Xcode、Swift 和 Hugo 的同步值。用 `bump-patch`、`bump-minor` 或 `bump-major` 递增版本，也可以编辑 `VERSION` 后运行 `./scripts/version.py sync`。
 
 将 `VERSION` 的变更推送到 `main` 后，GitHub Actions 会发布同版本号的 Release 并部署官网。GitHub 会在发布时为该提交创建 `x.y.z` 标签。
+
+发布时，工作流会从上一个正式版本标签之后的非合并提交标题生成“更新日志”，跳过单纯的版本号递增提交。提交标题会直接展示给用户，请简明描述变更。安装说明和 SHA256 校验值保留在发布页面。
+
+Release 构建的 `CFBundleVersion` 跟随 `MARKETING_VERSION`，每次发布必须递增版本号。工作流使用 SwiftPM 固定版本的 Sparkle 工具对 DMG 和 `appcast.xml` 签名并随 Release 上传。签名私钥保存在发布者钥匙串的 `iuxt.Rabbit` 账户和仓库 Actions Secret `RABBIT_SPARKLE_PRIVATE_KEY` 中，公钥是 `Configuration/Info.plist` 的 `SUPublicEDKey`。请妥善备份私钥，不要提交到仓库。私钥缺失或与公钥不匹配时会停止发布。
 
 开发与验证约定见 [AGENTS.md](AGENTS.md)。
 

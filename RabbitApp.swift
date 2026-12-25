@@ -103,6 +103,15 @@ struct RabbitApp: App {
             // Help Menu Commands
             helpMenuCommands()
         }
+
+        Window(localizedMenuString("Software Update"), id: "app-update") {
+            AppUpdateView()
+                .environment(\.locale, localizationSettings.locale)
+        }
+        .windowResizability(.contentSize)
+        .defaultLaunchBehavior(.suppressed)
+        .restorationBehavior(.disabled)
+        .commandsRemoved()
     }
     
     private var equalizerWindow: some Scene {
@@ -127,6 +136,15 @@ extension RabbitApp {
         
         CommandGroup(replacing: .appInfo) {
             aboutMenuItem()
+            Button {
+                openWindow(id: "app-update")
+            } label: {
+                if #available(macOS 26.0, *) {
+                    localizedMenuLabel("Check for Updates…", systemImage: "arrow.down.circle")
+                } else {
+                    localizedMenuText("Check for Updates…")
+                }
+            }
         }
         
         CommandGroup(after: .appInfo) {

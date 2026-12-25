@@ -1,5 +1,5 @@
 {
-  "originHash" : "afae06d9571b548ddc008bc8f04fd1fe228dcaf1d60da592a909d8fa70f1e47d",
+  "originHash" : "21b08389d785d521230df8fa9ee9b84b4f28ffe1ddb8ffe37641c22e7b20ee2a",
   "pins" : [
     {
       "identity" : "avfaudioextensions",
@@ -170,6 +170,15 @@
       "state" : {
         "revision" : "52f73460dc04ba789ad3007ad004faa328b732dd",
         "version" : "0.1.2"
+      }
+    },
+    {
+      "identity" : "sparkle",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/sparkle-project/Sparkle",
+      "state" : {
+        "revision" : "7653e0fd5fedeac1951de8059ca891396f8b808c",
+        "version" : "2.11.1"
       }
     },
     {
