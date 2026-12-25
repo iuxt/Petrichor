@@ -141,9 +141,9 @@ sudo xattr -r -d com.apple.quarantine /Applications/Rabbit.app
 
 ## 本地文件与隐私
 
-新安装的 Rabbit 将资料库放在沙盒内的 `Application Support/Rabbit/`。从旧版升级时，应用沿用原沙盒和已有数据库。可在「设置 → 关于 → 应用数据」中打开实际目录。
+Rabbit 正式版的沙盒标识为 `iuxt.Rabbit`，开发版为 `iuxt.Rabbit.debug`。新资料库位于沙盒内的 `Application Support/Rabbit/`。可在「设置 → 关于 → 应用数据」中打开实际目录。
 
-从 2.3.6 起，默认构建的应用使用本地临时签名启用 App Sandbox。首次创建沙盒时，系统会按迁移清单迁移应用支持目录。若旧文件夹授权失效，请重新选择相应的音乐目录。
+从使用 `org.Petrichor` 的版本升级时，macOS 会创建独立的沙盒。迁移前请正常退出旧版并备份资料库和偏好设置。迁移后若音乐目录授权失效，请通过「添加音乐文件夹」重新选择原目录。确认新版能读取资料库和播放音乐后，再清理旧沙盒。
 
 资料库和播放数据保存在本机，应用通过 macOS 沙盒访问用户选择的目录，不收集使用分析数据，也不上传音频文件。
 

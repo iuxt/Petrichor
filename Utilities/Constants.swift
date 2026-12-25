@@ -90,8 +90,7 @@ enum Icons {
 // MARK: - About
 
 enum About {
-    // Keep the sandbox, bookmarks and preferences of existing installations.
-    static let bundleIdentifier = "org.Petrichor"
+    static let bundleIdentifier = "iuxt.Rabbit"
     static let appTitle = "Rabbit"
     static let appWebsite = "https://github.com/iuxt/Rabbit"
     static let appWiki = "https://github.com/iuxt/Rabbit/wiki"

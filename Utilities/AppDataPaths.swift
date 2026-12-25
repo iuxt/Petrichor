@@ -14,9 +14,9 @@ struct AppDataPaths {
         let preferred = support
             .appendingPathComponent(debug ? "Rabbit Dev" : "Rabbit", isDirectory: true)
             .appendingPathComponent(debug ? "rabbit-debug.db" : "rabbit.db")
-        // Open existing libraries in place so SQLite keeps its WAL and shared memory files.
+        // A migrated Petrichor library keeps its original directory and SQLite sidecars.
         let legacy = support
-            .appendingPathComponent(bundleID, isDirectory: true)
+            .appendingPathComponent(debug ? "org.Petrichor.debug" : "org.Petrichor", isDirectory: true)
             .appendingPathComponent(debug ? "petrichor-debug.db" : "petrichor.db")
         let files = FileManager.default
         database = !files.fileExists(atPath: preferred.path) && files.fileExists(atPath: legacy.path)

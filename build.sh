@@ -206,16 +206,19 @@ install_command touch "$STAGE_DIR/$APP_NAME.app"
 
 # Request a normal quit so playback state and database changes are saved.
 # Never replace the bundle if the app refuses to quit or is still shutting down.
-# Both releases share one sandbox. Quit the previous executable on first upgrade, too.
+# The first upgrade can replace a running Rabbit with the previous bundle ID.
 app_is_running() {
     pgrep -x "$APP_NAME" >/dev/null || pgrep -x Petrichor >/dev/null
 }
 if app_is_running; then
     printf 'Quitting %s…\n' "$APP_NAME"
-    osascript \
-        -e 'with timeout of 30 seconds' \
-        -e 'tell application id "org.Petrichor" to quit' \
-        -e 'end timeout' || fail "Could not quit $APP_NAME; the installed app has not been replaced"
+    osascript -l JavaScript -e '
+        ObjC.import("AppKit")
+        for (const id of ["iuxt.Rabbit", "org.Petrichor"]) {
+            const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier(id)
+            for (let i = 0; i < apps.count; i++) apps.objectAtIndex(i).terminate
+        }
+    ' || fail "Could not quit $APP_NAME; the installed app has not been replaced"
     remaining_seconds=30
     while app_is_running; do
         [ "$remaining_seconds" -gt 0 ] || fail "$APP_NAME is still running; the installed app has not been replaced"
