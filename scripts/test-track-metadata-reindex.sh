@@ -35,7 +35,7 @@ require_pattern "$REINDEX" 'pruneOrphanedMetadata\(' 'Old normalized parents mus
 require_pattern "$REINDEX" 'oldAlbumArtistIDs = try AlbumArtist' 'Old album-only artists must be captured before album mutation.'
 require_pattern "$REINDEX" 'oldTrackArtistIDs\.union\(oldAlbumArtistIDs\)' 'Old track and album artist IDs must be pruned together.'
 require_pattern "$REINDEX" 'target\.url\.standardizedFileURL == track\.url\.standardizedFileURL' 'A stale track ID must not reindex a different file path.'
-require_pattern "$REINDEX" 'verified\.target == target' 'The verified snapshot must belong to the requested target.'
+require_pattern "$REINDEX" 'verified\.target\.refersToSameTrack\(as: target\)' 'The verified snapshot must belong to the requested track even when writing changed the file version.'
 require_pattern "$REINDEX" 'let affectedTracks: \[Track\]' 'The reindex result must return duplicate peers whose flags changed.'
 require_pattern "$REINDEX" 'let affectedAlbumIDs = Set\(' 'Old and new album IDs must be collected for relationship rebuilding.'
 require_pattern "$REINDEX" 'try rebuildAlbumArtists\(' 'Affected album-artist junctions must be rebuilt authoritatively.'
@@ -70,6 +70,23 @@ private func expect(
         exit(1)
     }
 }
+
+let url = URL(fileURLWithPath: "/tmp/track.mp3")
+let originalTarget = TrackMetadataEditTarget(
+    trackID: 42, url: url,
+    fileVersion: .init(device: 1, inode: 2, size: 1000, modifiedSeconds: 3, modifiedNanos: 0)
+)
+var verified = originalTarget
+verified.fileVersion = .init(device: 1, inode: 2, size: 1200, modifiedSeconds: 4, modifiedNanos: 0)
+expect(verified != originalTarget, "Snapshot equality must still distinguish file versions")
+expect(verified.refersToSameTrack(as: originalTarget), "A tag write may change size and modification time")
+expect(!verified.refersToSameTrack(as: .init(trackID: 43, url: url)), "Reject a different track ID")
+expect(!verified.refersToSameTrack(as: .init(trackID: nil, url: url)), "Reject a missing track ID")
+let otherURL = URL(fileURLWithPath: "/tmp/other.mp3")
+expect(!verified.refersToSameTrack(as: .init(trackID: 42, url: otherURL)), "Reject a different file")
+let byPath = TrackMetadataEditTarget(trackID: nil, url: url)
+expect(byPath.refersToSameTrack(as: .init(trackID: nil, url: url, fileVersion: verified.fileVersion)),
+       "Path-only targets must also survive a version change")
 
 private func input(
     id: Int64,
@@ -143,6 +160,7 @@ SWIFT
 
 swiftc \
     -module-cache-path "${SWIFT_MODULECACHE_PATH:-$TMP_DIR/swift-module-cache}" \
+    "$ROOT_DIR/Core/Metadata/TrackMetadataEditModel.swift" \
     "$ALBUM_AGGREGATE" \
     "$TMP_DIR/main.swift" \
     -o "$TMP_DIR/album-metadata-test"

@@ -58,6 +58,11 @@ struct TrackMetadataEditTarget: Hashable, Sendable {
     var displayName: String {
         url.lastPathComponent
     }
+
+    // A successful write can change the file version used for preflight checks.
+    func refersToSameTrack(as other: Self) -> Bool {
+        trackID == other.trackID && url == other.url
+    }
 }
 
 struct TrackEditableTags: Equatable, Sendable {

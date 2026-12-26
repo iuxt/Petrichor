@@ -23,7 +23,7 @@ extension DatabaseManager {
             }
 
             guard var track = try request.fetchOne(db),
-                  verified.target == target,
+                  verified.target.refersToSameTrack(as: target),
                   target.url.standardizedFileURL == track.url.standardizedFileURL else {
                 throw DatabaseError.invalidTrackId
             }
