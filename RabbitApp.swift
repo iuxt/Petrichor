@@ -104,7 +104,7 @@ struct RabbitApp: App {
             helpMenuCommands()
         }
 
-        Window(localizedMenuString("Software Update"), id: "app-update") {
+        Window(localizedMenuString("Software Update"), id: WindowIdentifier.appUpdate) {
             AppUpdateView()
                 .environment(\.locale, localizationSettings.locale)
         }
@@ -137,7 +137,7 @@ extension RabbitApp {
         CommandGroup(replacing: .appInfo) {
             aboutMenuItem()
             Button {
-                openWindow(id: "app-update")
+                openWindow(id: WindowIdentifier.appUpdate)
             } label: {
                 if #available(macOS 26.0, *) {
                     localizedMenuLabel("Check for Updates…", systemImage: "arrow.down.circle")

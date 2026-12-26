@@ -35,6 +35,14 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
     
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A new save can begin after Sparkle requests a relaunch but before macOS asks us to quit.
+        if TrackMetadataEditorViewModel.isSavingMetadata {
+            let alert = NSAlert()
+            alert.messageText = String(appLocalized: "Please wait for song properties to finish saving before quitting.")
+            alert.runModal()
+            return .terminateCancel
+        }
+
         guard NotificationManager.shared.isActivityInProgress,
               let coordinator = AppCoordinator.shared else {
             return .terminateNow

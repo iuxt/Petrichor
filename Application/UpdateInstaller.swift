@@ -40,6 +40,14 @@ final class UpdateInstaller: SPUStandardUserDriver, SPUUpdaterDelegate {
         guard updateCheck == .updates, selected != nil else { throw URLError(.cancelled) }
     }
 
+    func updater(
+        _ updater: SPUUpdater,
+        shouldPostponeRelaunchForUpdate item: SUAppcastItem,
+        untilInvokingBlock installHandler: @escaping () -> Void
+    ) -> Bool {
+        TrackMetadataEditorViewModel.postponeWhileSaving(installHandler)
+    }
+
     func updater(_ updater: SPUUpdater, shouldProceedWithUpdate item: SUAppcastItem, updateCheck: SPUUpdateCheck) throws {
         guard updateCheck == .updates, let selected,
               item.signingValidationStatus == .succeeded, !item.isInformationOnlyUpdate,

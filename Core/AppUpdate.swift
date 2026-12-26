@@ -55,14 +55,17 @@ struct AppUpdate: Sendable {
                 $0.browserDownloadUrl.absoluteString == "\(releases)/download/\(version)/\(name)"
             }?.browserDownloadUrl
         }
-        let installer = assetURL("Rabbit-\(version)-Universal.dmg")
-            ?? assetURL("Rabbit-\(version)-Universal-local.dmg")
+        let appcast = assetURL("appcast.xml")
+        let standard = assetURL("Rabbit-\(version)-Universal.dmg")
+        let local = assetURL("Rabbit-\(version)-Universal-local.dmg")
+        // The CI appcast encloses the local DMG. Preserve the manual download preference otherwise.
+        let installer = appcast != nil ? (local ?? standard) : (standard ?? local)
         return AppUpdate(
             version: version,
             notes: changelog(from: release.body ?? ""),
             releaseURL: release.htmlUrl,
             downloadURL: installer,
-            appcastURL: assetURL("appcast.xml")
+            appcastURL: appcast
         )
     }
 

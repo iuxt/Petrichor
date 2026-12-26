@@ -6752,6 +6752,16 @@
         }
       }
     },
+    "Please wait for song properties to finish saving before quitting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在保存歌曲属性，请在保存完成后再退出。"
+          }
+        }
+      }
+    },
     "Pop": {
       "localizations": {
         "zh-Hans": {

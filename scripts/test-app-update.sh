@@ -115,9 +115,24 @@ struct Checks {
         precondition(update?.version == "3.0.10" && update?.downloadURL?.absoluteString == url && update?.appcastURL == nil)
         precondition(update?.notes == "• 改进歌词显示\n• Fix playback")
         let feed = "\(base)/download/3.0.10/appcast.xml"
-        release["assets"] = [dmg, ["name": "appcast.xml", "state": "uploaded", "browser_download_url": feed]]
+        let appcast = ["name": "appcast.xml", "state": "uploaded", "browser_download_url": feed]
+        release["assets"] = [dmg, appcast]
         let signed = try check("3.0.9")
         precondition(signed?.appcastURL?.absoluteString == feed && signed?.downloadURL?.absoluteString == url)
+        let standardName = "Rabbit-3.0.10-Universal.dmg"
+        let standardURL = "\(base)/download/3.0.10/\(standardName)"
+        let standard = ["name": standardName, "state": "uploaded", "browser_download_url": standardURL]
+        for assets in [[standard, dmg, appcast], [appcast, dmg, standard]] {
+            release["assets"] = assets
+            let both = try check("3.0.9")
+            precondition(both?.downloadURL?.absoluteString == url, "Must match the CI appcast enclosure")
+        }
+        release["assets"] = [dmg, standard]
+        let manual = try check("3.0.9")
+        precondition(manual?.appcastURL == nil && manual?.downloadURL?.absoluteString == standardURL)
+        release["assets"] = [standard, appcast]
+        let standardOnly = try check("3.0.9")
+        precondition(standardOnly?.downloadURL?.absoluteString == standardURL)
         for current in ["3.0.10", "3.1.0", "4.0.0"] {
             let result = try check(current)
             precondition(result == nil)

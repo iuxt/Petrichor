@@ -27,6 +27,26 @@ extension SFBTrackMetadataFileService: TrackMetadataFileServicing {}
 
 @MainActor
 final class TrackMetadataEditorViewModel: ObservableObject {
+    // A relaunch must wait for every editor, including a batch scheduled on this run loop.
+    private static var activeSaveCount = 0
+    private static var deferredActions: [() -> Void] = []
+
+    static var isSavingMetadata: Bool { activeSaveCount > 0 }
+
+    static func postponeWhileSaving(_ action: @escaping () -> Void) -> Bool {
+        guard isSavingMetadata else { return false }
+        deferredActions.append(action)
+        return true
+    }
+
+    private static func finishSave() {
+        activeSaveCount -= 1
+        guard !isSavingMetadata else { return }
+        let actions = deferredActions
+        deferredActions.removeAll()
+        for action in actions { action() }
+    }
+
     private struct OutstandingPlaybackRestoration {
         let target: TrackMetadataEditTarget
         let snapshot: PlaybackManager.MetadataEditPlaybackSnapshot
@@ -439,6 +459,7 @@ final class TrackMetadataEditorViewModel: ObservableObject {
             targets,
             currentTrack: playbackManager.currentTrack
         )
+        Self.activeSaveCount += 1
         phase = .saving
         saveResults = retainedResults
         currentProgress = 0
@@ -447,6 +468,7 @@ final class TrackMetadataEditorViewModel: ObservableObject {
         allSelectedItemsSaved = false
 
         saveTask = Task { [weak self] in
+            defer { Self.finishSave() }
             guard let self else { return }
             await self.runSaveLoop(
                 targets: targets,

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AboutTabView: View {
     @EnvironmentObject var libraryManager: LibraryManager
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         ScrollView {
@@ -30,6 +31,11 @@ struct AboutTabView: View {
         VStack(spacing: 12) {
             appIcon
             appDetails
+
+            Button("Check for Updates…", systemImage: "arrow.down.circle") {
+                openWindow(id: WindowIdentifier.appUpdate)
+            }
+            .buttonStyle(.bordered)
         }
     }
 
@@ -130,6 +136,15 @@ struct AboutTabView: View {
 
     private var footerSection: some View {
         HStack(spacing: 20) {
+            if let url = URL(string: About.appWebsite) {
+                FooterLink(
+                    icon: "arrow.up.right.square",
+                    title: "\(About.appWebsite)",
+                    url: url,
+                    tooltip: "Project Homepage"
+                )
+            }
+
             FooterLink(
                 icon: "folder",
                 title: "App Data",

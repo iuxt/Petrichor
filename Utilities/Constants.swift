@@ -96,7 +96,7 @@ enum About {
     static let appWiki = "https://github.com/iuxt/Rabbit/wiki"
     static let sponsor = "https://github.com/sponsors/iuxt"
     // Synchronized from VERSION by scripts/version.py.
-    static let appVersion = "3.0.2"
+    static let appVersion = "3.0.3"
     static let appBuild = appVersion
     static let knownArtistsSampleFile = "known_artists_YYYYMMDD.txt"
 }
@@ -166,6 +166,7 @@ enum ViewDefaults {
 
 enum WindowIdentifier {
     static let mainWindow = "MainWindow"
+    static let appUpdate = "app-update"
 }
 
 // MARK: - String Formats

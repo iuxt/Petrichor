@@ -746,6 +746,9 @@ struct Harness {
     @MainActor
     private static func testSequentialSaveAndFailedOnlyRetry() async {
         let recorder = EventRecorder()
+        var relaunches = 0
+        expect(!TrackMetadataEditorViewModel.postponeWhileSaving { relaunches += 1 },
+               "an idle editor must leave the relaunch to Sparkle")
         let first = Track(id: 10, name: "first")
         let current = Track(id: 20, name: "current")
         let failed = Track(id: 30, name: "failed")
@@ -792,7 +795,14 @@ struct Harness {
             playlistManager: playlist,
             playbackManager: playback
         )
+        expect(TrackMetadataEditorViewModel.postponeWhileSaving {
+            expect(recorder.events.last == "playlistFinish", "relaunch must wait for reindex and refresh")
+            expect(viewModel.phase == .results, "relaunch must wait for partial results")
+            relaunches += 1
+        }, "a scheduled batch must postpone relaunch before its first write")
+        expect(relaunches == 0, "the install handler must not run early")
         await waitUntil("partial save") { viewModel.phase == .results }
+        expect(relaunches == 1, "a partially failed batch must release the relaunch once")
 
         let firstPreflight = recorder.events.firstIndex(of: "preflight:10")!
         let currentPreflight = recorder.events.firstIndex(of: "preflight:20")!
@@ -861,7 +871,13 @@ struct Harness {
             playlistManager: playlist,
             playbackManager: playback
         )
+        expect(TrackMetadataEditorViewModel.postponeWhileSaving {
+            expect(viewModel.allSelectedItemsSaved, "the retry must finish before relaunch")
+            relaunches += 1
+        }, "retries must also postpone relaunch")
         await waitUntil("failed-only retry") { viewModel.allSelectedItemsSaved }
+        expect(relaunches == 2, "the previous install handler must not run again")
+        expect(!TrackMetadataEditorViewModel.isSavingMetadata, "successful retries must allow termination")
 
         expect(
             recorder.events.filter { $0.hasPrefix("preflight:") } == ["preflight:30"],
@@ -1090,7 +1106,14 @@ struct Harness {
             playlistManager: playlist,
             playbackManager: playback
         )
+        var resumed = false
+        expect(TrackMetadataEditorViewModel.postponeWhileSaving {
+            expect(playback.activeWriteAccessGeneration == nil && !viewModel.isBusy,
+                   "cancelled saves must release file access before relaunch")
+            resumed = true
+        }, "relaunch must wait for cancellation cleanup")
         await waitUntil("cancelled save cleanup") { !viewModel.isBusy }
+        expect(resumed, "cancellation must not strand a pending relaunch")
 
         expect(
             !recorder.events.contains("preflight:81"),
